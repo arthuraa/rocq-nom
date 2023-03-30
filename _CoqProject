@@ -1,6 +1,4 @@
 -arg "-w -parsing,-redundant-canonical-projection,-notation-overridden,-projection-no-head-constant"
--R theories CoqUtils
+-R theories nominal
 
-theories/hseq.v
-theories/word.v
 theories/nominal.v
