@@ -642,6 +642,7 @@ Canonical nominalType.
 Notation decNominalType := type.
 Coercion rawDecNominalMixin : mixin_of >-> raw_mixin_of.
 Notation decNominalMixin := mixin_of.
+Notation DecNominalRawMixin := RawMixin.
 Notation DecNominalMixin := Mixin.
 Notation DecNominalType T m := (@pack T _ _ id _ _ id m).
 Notation "[ 'decNominalType' 'of' T 'for' cT ]" :=  (@clone T cT _ idfun)
@@ -1233,6 +1234,35 @@ Proof. apply/eqP/names0P=> s; exact: renameT. Qed.
 
 End TrivialNominalTheory.
 
+Section ProdRenamingType.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variables (T S : renamingType).
+
+Implicit Type (s : {fperm name}).
+
+Implicit Type (p : T * S).
+
+Definition prod_rename s p := (rename s p.1, rename s p.2).
+
+Lemma prod_renameP : Renaming.axioms prod_rename.
+Proof.
+rewrite /prod_rename; split.
+- by case=> ??; rewrite /= !rename1.
+- by move=> ?? [x y]; rewrite !renameA.
+Qed.
+
+Definition prod_renamingMixin := RenamingMixin prod_renameP.
+Canonical prod_renamingType :=
+  Eval hnf in RenamingType (T * S) prod_renamingMixin.
+
+Lemma renamepE s p : rename s p = (rename s p.1, rename s p.2).
+Proof. by []. Qed.
+
+End ProdRenamingType.
+
 Section ProdNominalType.
 
 Local Open Scope fset_scope.
@@ -1244,50 +1274,13 @@ Implicit Type (s : {fperm name}).
 
 Implicit Type (p : T * S).
 
-Definition prod_rename s p := (rename s p.1, rename s p.2).
-
-Lemma prod_renameP : Nominal.axioms prod_rename.
+Lemma prod_nominalMixin : Nominal.raw_mixin_of [renamingType of T * S].
 Proof.
-rewrite /prod_rename; split.
-- by move=> ?? [x y]; rewrite !renameA.
-- case=> x y; have [Nx xP] := nominalP x; have [Ny yP] := nominalP y.
-  exists (Nx :|: Ny) => s /=.
-  by rewrite fdisjointUr; case/andP => /xP -> /yP ->.
+case=> x y; have [Nx xP] := nominalP x; have [Ny yP] := nominalP y.
+exists (Nx :|: Ny) => s /=.
+by rewrite fdisjointUr renamepE; case/andP => /xP -> /yP ->.
 Qed.
 
-Definition prod_nominalMixin := NominalMixin prod_renameP.
-Canonical prod_renamingType :=
-  Eval hnf in RenamingType (T * S) prod_nominalMixin.
-Canonical prod_nominalType :=
-  Eval hnf in NominalType (T * S) prod_nominalMixin.
-
-End ProdNominalType.
-
-Section ProdNominalType.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Variables (T S : nominalType).
-
-Implicit Type (s : {fperm name}).
-
-Implicit Type (p : T * S).
-
-Definition prod_rename s p := (rename s p.1, rename s p.2).
-
-Lemma prod_renameP : Nominal.axioms prod_rename.
-Proof.
-rewrite /prod_rename; split.
-- by move=> ?? [x y]; rewrite !renameA.
-- case=> x y; have [Nx xP] := nominalP x; have [Ny yP] := nominalP y.
-  exists (Nx :|: Ny) => s /=.
-  by rewrite fdisjointUr; case/andP => /xP -> /yP ->.
-Qed.
-
-Definition prod_nominalMixin := NominalMixin prod_renameP.
-Canonical prod_renamingType :=
-  Eval hnf in RenamingType (T * S) prod_nominalMixin.
 Canonical prod_nominalType :=
   Eval hnf in NominalType (T * S) prod_nominalMixin.
 
@@ -1309,30 +1302,21 @@ Definition prod_names p := names p.1 :|: names p.2.
 Lemma prod_namesP : DecNominal.raw_axioms prod_names.
 Proof.
 rewrite /prod_names; split.
-- move=> [x y] ?? /=; rewrite /= 2!in_fsetU 2!negb_or=>
-  /andP [??] /andP [??]; rewrite 2?finsupp2_names.
-- by move=> ?? [x y]; rewrite !in_fsetU /=
+- by move=> [x y] ?? /=; rewrite /= 2!in_fsetU 2!negb_or=>
+  /andP [??] /andP [??]; rewrite !renamepE 2?finsupp2_names.
+- by move=> [x y] ??; rewrite !in_fsetU /= !renamepE /=
   => /orP /= [h_in|h_in] [??]; apply/orP; [left|right];
-  eauto using namesTeq.
+  apply: (minsupp2_names h_in).
 Qed.
 
-Definition prod_nominalMixin := NominalMixin prod_renameP.
-Canonical prod_nominalType :=
-  Eval hnf in NominalType (T' * S') prod_nominalMixin.
+Definition prod_decNominalMixin := DecNominalRawMixin prod_namesP.
+Canonical prod_decNominalType :=
+  Eval hnf in DecNominalType (T * S) prod_decNominalMixin.
 
 Lemma namespE p : names p = names p.1 :|: names p.2.
 Proof. by []. Qed.
 
-Global Instance pair_eqvar : {eqvar (@pair T' S')}.
-Proof. by move=> s x ? <- y ? <-. Qed.
-
-Global Instance fst_eqvar : {eqvar (@fst T' S')}.
-Proof. by move=> s [??] ? <-. Qed.
-
-Global Instance snd_eqvar : {eqvar (@snd T' S')}.
-Proof. by move=> s [??] ? <-. Qed.
-
-End ProdNominalType.
+End ProdDecNominalType.
 
 Section SeqNominalType.
 
