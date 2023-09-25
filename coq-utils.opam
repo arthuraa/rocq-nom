@@ -1,6 +1,6 @@
 opam-version: "2.0"
-name: "coq-utils"
-synopsis: "Additional libraries for coq"
+name: "coq-nom"
+synopsis: "Nominal sets for Coq"
 maintainer: "arthur.aa@gmail.com"
 authors: "Arthur Azevedo de Amorim"
 license: "MIT"
@@ -8,12 +8,10 @@ homepage: "https://github.com/arthuraa/coq-utils"
 bug-reports: "https://github.com/arthuraa/coq-utils/issues"
 depends: [
   "ocaml"
-  "coq" {(>= "8.10" & < "8.13~") | (= "dev")}
-  "coq-mathcomp-ssreflect" {(>= "1.9" & < "1.12~") | (= "dev")}
-  "coq-mathcomp-fingroup" {(>= "1.9" & < "1.12~") | (= "dev")}
-  "coq-mathcomp-algebra" {(>= "1.9" & < "1.12~") | (= "dev")}
-  "coq-deriving" {= "dev"}
-  "coq-extructures" {(>= "0.2.0" & < "0.3~") | (= "dev")}
+  "coq" {(>= "8.17" & < "8.19~") | (= "dev")}
+  "coq-mathcomp-ssreflect" {(>= "2.0.0") | (= "dev")}
+  "coq-deriving" {(>= "0.2.0") | (= "dev")}
+  "coq-extructures" {(>= "0.4.0") | (= "dev")}
 ]
 flags: light-uninstall
 build: [
