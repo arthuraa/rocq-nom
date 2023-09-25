@@ -29,22 +29,6 @@ Proof. exact: functional_extensionality_dep. Qed.
 Lemma uchoose (A : Type) (P : A -> Prop) : (exists! x, P x) -> {x : A | P x}.
 Proof. exact: constructive_definite_description. Qed.
 
-(* MOVE *)
-Section Permutations.
-
-Variable T : ordType.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Lemma fperm1V : 1^-1 = 1 :> {fperm T}.
-Proof.
-by apply: (@fperm_mulIs _ 1); rewrite fperm_mul1s fperm_mulVs.
-Qed.
-
-End Permutations.
-(* /MOVE *)
-
 CoInductive name : Type := Name of nat.
 
 Definition nat_of_name (n : name) := let: Name n := n in n.

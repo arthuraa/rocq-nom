@@ -5,11 +5,11 @@
 
   inputs.flake-utils.url = "github:numtide/flake-utils";
 
-  inputs.deriving.url = "github:arthuraa/deriving/v0.2.0";
+  inputs.deriving.url = "github:arthuraa/deriving";
   inputs.deriving.inputs.nixpkgs.follows = "nixpkgs";
   inputs.deriving.inputs.flake-utils.follows = "flake-utils";
 
-  inputs.extructures.url = "github:arthuraa/extructures/v0.4.0";
+  inputs.extructures.url = "github:arthuraa/extructures";
   inputs.extructures.inputs.nixpkgs.follows = "nixpkgs";
   inputs.extructures.inputs.flake-utils.follows = "flake-utils";
   inputs.extructures.inputs.deriving.follows = "deriving";
@@ -27,11 +27,11 @@
                     version = "2.0.0";
                   };
                   deriving = super.deriving.overrideAttrs (s: {
-                    version = "0.2.0";
+                    version = "dev";
                     src = derivingSrc;
                   });
                   extructures = super.extructures.overrideAttrs (s: {
-                    version = "0.4.0";
+                    version = "dev";
                     src = extructuresSrc;
                   });
                 });
