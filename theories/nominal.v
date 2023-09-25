@@ -188,9 +188,6 @@ Hypothesis rA : associative rename.
 Definition finsupp x N :=
   forall s, fdisjoint (supp s) N -> rename s x = x.
 
-Definition has_finsupp x : Prop :=
-  exists N, finsupp x N.
-
 Definition finsupp2 x N :=
   forall n n',
     n \notin N -> n' \notin N -> rename (fperm2 n n') x = x.
@@ -310,9 +307,6 @@ Prenex Implicits renameA rename1 renameK renameKV rename_inj.
 Definition finsupp (T : renamingType) (x : T) N :=
   Renaming.finsupp (@rename T) x N.
 
-Definition has_finsupp (T : renamingType) (x : T) :=
-  Renaming.has_finsupp (@rename T) x.
-
 Definition finsupp2 (T : renamingType) (x : T) N :=
   Renaming.finsupp2 (@rename T) x N.
 
@@ -419,6 +413,15 @@ Canonical fun_renamingType := RenamingType (T -> S) fun_renamingMixin.
 Lemma rename_funE s f x : rename s f (rename s x) = rename s (f x).
 Proof. by rewrite -{2}[x](renameK s). Qed.
 
+Lemma finsupp_app (f : T -> S) (x : T) Nf Nx :
+  finsupp f Nf ->
+  finsupp x Nx ->
+  finsupp (f x) (Nf :|: Nx).
+Proof.
+move=> fs_f fs_x s; rewrite fdisjointUr; case/andP=> s_f s_x.
+by rewrite -rename_funE fs_x // fs_f //.
+Qed.
+
 End RenameFunction.
 
 Module Nominal.
@@ -432,7 +435,7 @@ Variable T : Type.
 
 Record axioms (r : {fperm name} -> T -> T) := Axioms {
   _ : Renaming.associative r;
-  _ : forall x, Renaming.has_finsupp r x;
+  _ : forall x, exists N, Renaming.finsupp r x N;
 }.
 
 Lemma renamingAxioms r : axioms r -> Renaming.axioms r.
@@ -445,7 +448,7 @@ End Axioms.
 Section Mixins.
 
 Definition raw_mixin_of (T : renamingType) :=
-  forall x : T, has_finsupp x.
+  forall x : T, exists N, finsupp x N.
 
 Record mixin_of T := Mixin {
   rename : {fperm name} -> T -> T;
@@ -970,60 +973,6 @@ Notation "[ 'derive' 'decNominalMixin' 'for' T ]" :=
   (ltac:(derive_decNominalMixin T))
   (at level 0) : form_scope.
 
-Section FSFun.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Variables (T S : renamingType).
-Implicit Types (x y z : T) (f : T -> S).
-
-Record fsfun := FSFun {
-  fsfun_val :> T -> S;
-  fsfunP : exists N, finsupp fsfun_val N;
-}.
-Definition fsfun_of & phant (T -> S) := fsfun.
-Identity Coercion fsfun_of_fsfun : fsfun_of >-> fsfun.
-
-Notation "{ 'fsfun'  T }" := (fsfun_of (Phant T)).
-Implicit Types (fs_f : {fsfun T -> S}).
-
-Lemma fsfun_val_inj : injective fsfun_val.
-Proof.
-case=> [f fP] [g gP] /= e_fg; rewrite e_fg in fP gP *.
-by rewrite (PropI fP gP).
-Qed.
-
-Lemma rename_fsfun_subproof s fs_f :
-  exists N, finsupp (rename s (fsfun_val fs_f)) N.
-Proof.
-case: fs_f => [f [N fs]]; exists (s @: N); exact: finsupp_rename.
-Qed.
-
-Definition rename_fsfun s fs_f :=
-  FSFun (rename_fsfun_subproof s fs_f).
-
-Lemma rename_fsfunP : Nominal.axioms rename_fsfun.
-Proof.
-split.
-- move=> s1 s2 f; apply: fsfun_val_inj => /=; exact: renameA.
-- case=> [f [N fs]]; exists N => s dis; apply: fsfun_val_inj => /=.
-  exact: fs dis.
-Qed.
-
-Definition fsfun_nominalMixin :=
-  NominalMixin rename_fsfunP.
-Canonical fsfun_renamingType :=
-  RenamingType fsfun fsfun_nominalMixin.
-Canonical fsfun_nominalType :=
-  Eval hnf in NominalType fsfun fsfun_nominalMixin.
-Canonical fsfun_of_renamingType :=
-  RenamingType {fsfun T -> S} fsfun_nominalMixin.
-Canonical fsfun_of_nominalType :=
-  Eval hnf in NominalType {fsfun T -> S} fsfun_nominalMixin.
-
-End FSFun.
-
 Module TrivialNominal.
 
 Section ClassDef.
@@ -1234,6 +1183,69 @@ Proof. apply/eqP/names0P=> s; exact: renameT. Qed.
 
 End TrivialNominalTheory.
 
+Ltac generalize_in t x k :=
+  let F := fresh "F" in
+  let H := fresh "H" in
+  let Tx := type of x in
+  let Tt := type of t in
+  evar (F : Tx -> Tt);
+  assert (H : t = t); [
+    revert x;
+    match goal with
+    | |- forall x, @?g x = _ =>
+      instantiate (F := g)
+    end;
+    reflexivity|];
+  let T := eval unfold F in F in
+  clear F;
+  clear H;
+  k T.
+
+Class Equivariant (T : renamingType) (x : T) :=
+  equivariantP : finsupp x fset0.
+
+Class HasFinSupp (T : renamingType) (x : T) :=
+  has_finsuppP : exists N, finsupp x N.
+
+Lemma funER (T S : renamingType) s (f g : T -> S) :
+  (forall x, f (rename s x) = g (rename s x)) <->
+  f = g.
+Proof.
+split => [|-> //].
+move=> efg; apply/funE => x; by rewrite -[x](renameKV s) efg.
+Qed.
+
+Lemma eqvfunP (T S : renamingType) (f : T -> S) :
+  finsupp f fset0 <->
+  forall s x, f (rename s x) = rename s (f x).
+Proof.
+split.
+  by move=> fs_f s x; rewrite -{1}(fs_f s) ?fdisjoints0 // rename_funE.
+move=> fs_f s _.
+by apply/(funER s) => x; rewrite rename_funE fs_f.
+Qed.
+
+Lemma eqvfun2P (T S R : renamingType) (f : T -> S -> R) :
+  finsupp f fset0 <->
+  forall s x y, f (rename s x) (rename s y) = rename s (f x y).
+Proof.
+rewrite eqvfunP; split.
+  by move=> eq_f s x y; rewrite eq_f rename_funE.
+move=> eq_f s x; apply/funE => y.
+by rewrite -[y](renameKV s) eq_f rename_funE.
+Qed.
+
+Lemma eqvfun3P (T S R W : renamingType) (f : T -> S -> R -> W) :
+  finsupp f fset0 <->
+  forall s x y z,
+  f (rename s x) (rename s y) (rename s z) = rename s (f x y z).
+Proof.
+rewrite eqvfun2P; split.
+  by move=> eq_f s x y z; rewrite eq_f rename_funE.
+move=> eq_f s x y; apply/funE => z.
+by rewrite -[z](renameKV s) eq_f rename_funE.
+Qed.
+
 Section ProdRenamingType.
 
 Local Open Scope fset_scope.
@@ -1261,7 +1273,76 @@ Canonical prod_renamingType :=
 Lemma renamepE s p : rename s p = (rename s p.1, rename s p.2).
 Proof. by []. Qed.
 
+#[global]
+Instance pair_equivariant : Equivariant (@pair T S).
+Proof. by apply/eqvfun2P. Qed.
+
+#[global]
+Instance fst_equivariant : Equivariant (@fst T S).
+Proof. by rewrite /Equivariant; apply/eqvfunP => s [x y]. Qed.
+
+#[global]
+Instance snd_equivariant : Equivariant (@snd T S).
+Proof. by rewrite /Equivariant; apply/eqvfunP => s [x y]. Qed.
+
 End ProdRenamingType.
+
+#[global]
+Instance curry_equivariant (T S R : renamingType) (f : T -> S -> R) :
+  Equivariant (fun p => f (fst p) (snd p)) ->
+  Equivariant f | 2.
+Proof.
+by move=> /eqvfunP eq_f; apply/eqvfun2P => s x y; rewrite (eq_f s (x, y)).
+Qed.
+
+#[global]
+Instance app_equivariant (T S R : renamingType)
+  (f : T -> S -> R) (g : T -> S) :
+  Equivariant f ->
+  Equivariant g ->
+  Equivariant (fun x => f x (g x)).
+Proof.
+move=> /eqvfun2P eq_f /eqvfunP eq_g; apply/eqvfunP => s x.
+by rewrite eq_g eq_f.
+Qed.
+
+#[global]
+Instance const_has_finsupp (T : renamingType) (S : nominalType) (x : S) :
+  HasFinSupp (fun _ : T => x).
+Proof.
+have [N xP] := nominalP x; exists N => s dis.
+by apply/funE => y; rewrite -[x in RHS](xP s).
+Qed.
+
+#[global]
+Instance equivariant_has_finsupp (T : renamingType) (x : T) :
+  Equivariant x -> HasFinSupp x | 3.
+Proof. by move=> ?; exists fset0. Qed.
+
+#[global]
+Instance curry_has_finsupp (T S R : renamingType) (f : T -> S -> R) :
+  HasFinSupp (fun p => f (fst p) (snd p)) ->
+  HasFinSupp f.
+Proof.
+case=> N fP; exists N => s dis.
+apply/funE => x; apply/funE => y.
+pose p := (x, y).
+by rewrite -[x]/(p.1) -[y]/(p.2) -[f p.1 p.2]/((fun p => f p.1 p.2) p) -(fP s).
+Qed.
+
+#[global]
+Instance app_has_finsupp (T S R : renamingType)
+  (f : T -> S -> R) (g : T -> S) :
+  HasFinSupp f ->
+  HasFinSupp g ->
+  HasFinSupp (fun x => f x (g x)).
+Proof.
+case=> Nf fP; case=> Ng gP.
+exists (Nf :|: Ng)%fset => s; rewrite fdisjointUr.
+case/andP => dis_f dis_g; apply/funE => x.
+rewrite -[in RHS](fP s) // -[in RHS](gP s) //.
+by rewrite -[x](renameKV s) !rename_funE.
+Qed.
 
 Section ProdNominalType.
 
@@ -1318,39 +1399,138 @@ Proof. by []. Qed.
 
 End ProdDecNominalType.
 
-Section SeqNominalType.
+Section FSFun.
 
-Variable T' : nominalType.
-Implicit Type (xs : seq T').
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variables (T S : renamingType).
+Implicit Types (x y z : T) (f : T -> S).
+
+Record fsfun := FSFun {
+  fsfun_val :> T -> S;
+  fsfunP : HasFinSupp fsfun_val;
+}.
+Definition fsfun_of & phant (T -> S) := fsfun.
+Identity Coercion fsfun_of_fsfun : fsfun_of >-> fsfun.
+
+Notation "{ 'fsfun'  T }" := (fsfun_of (Phant T)).
+Implicit Types (fs_f : {fsfun T -> S}).
+
+Lemma fsfun_val_inj : injective fsfun_val.
+Proof.
+case=> [f fP] [g gP] /= e_fg; rewrite e_fg in fP gP *.
+by rewrite (PropI fP gP).
+Qed.
+
+Lemma rename_fsfun_subproof s fs_f :
+  exists N, finsupp (rename s (fsfun_val fs_f)) N.
+Proof.
+case: fs_f => [f [N fs]]; exists (s @: N); exact: finsupp_rename.
+Qed.
+
+Definition rename_fsfun s fs_f :=
+  FSFun (rename_fsfun_subproof s fs_f).
+
+Lemma rename_fsfunP : Nominal.axioms rename_fsfun.
+Proof.
+split.
+- move=> s1 s2 f; apply: fsfun_val_inj => /=; exact: renameA.
+- case=> [f [N fs]]; exists N => s dis; apply: fsfun_val_inj => /=.
+  exact: fs dis.
+Qed.
+
+Definition fsfun_nominalMixin :=
+  NominalMixin rename_fsfunP.
+Canonical fsfun_renamingType :=
+  RenamingType fsfun fsfun_nominalMixin.
+Canonical fsfun_nominalType :=
+  Eval hnf in NominalType fsfun fsfun_nominalMixin.
+Canonical fsfun_of_renamingType :=
+  RenamingType {fsfun T -> S} fsfun_nominalMixin.
+Canonical fsfun_of_nominalType :=
+  Eval hnf in NominalType {fsfun T -> S} fsfun_nominalMixin.
+
+End FSFun.
+
+Section SeqRenamingType.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : renamingType.
+Implicit Type (xs : seq T).
 
 Definition seq_rename s xs := map (rename s) xs.
 
+Lemma seq_renameP : Renaming.axioms seq_rename.
+Proof.
+rewrite /seq_rename; split.
+- move=> xs; rewrite -[RHS]map_id; apply: eq_map => x.
+  by rewrite rename1.
+- by move=> ???; rewrite -map_comp (eq_map (@renameA T _ _)).
+Qed.
+
+Definition seq_renamingMixin := RenamingMixin seq_renameP.
+Canonical seq_renamingType := RenamingType (seq T) seq_renamingMixin.
+
+Lemma renamesE s xs : rename s xs = map (rename s) xs.
+Proof. by []. Qed.
+
+End SeqRenamingType.
+
+Section SeqNominalType.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : nominalType.
+Implicit Type (xs : seq T).
+
+Lemma seq_nominalMixin : Nominal.raw_mixin_of [renamingType of seq T].
+Proof.
+elim=> [|x xs [Nxs IH]]; first by exists fset0.
+have [Nx xP] := nominalP x; exists (Nx :|: Nxs).
+move=> s; rewrite fdisjointUr; case/andP => s_x s_xs.
+by rewrite -[in RHS](IH _ s_xs) -[in RHS](xP _ s_x).
+Qed.
+
+Canonical seq_nominalType :=
+  Eval hnf in NominalType (seq T) seq_nominalMixin.
+
+End SeqNominalType.
+
+Section SeqDecNominalType.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : decNominalType.
+Implicit Type (xs : seq T).
+
 Definition seq_names xs := \bigcup_(x <- xs) names x.
 
-Lemma seq_renameP : Nominal.axioms seq_rename seq_names.
+Lemma seq_namesP : DecNominal.raw_axioms seq_names.
 Proof.
-rewrite /seq_rename /seq_names; split.
-- by move=> ???; rewrite -map_comp (eq_map (@renameA T' _ _)).
-- move=> n n' xs h1 h2.
+rewrite /seq_names; split.
+- move=> xs n n' h1 h2.
   have h: forall n x, n \notin seq_names xs -> x \in xs -> n \notin names x.
     move=> {n' h1 h2} n x Pn /seq_tnthP [i ->]; apply: contra Pn.
     rewrite /seq_names big_tnth; move: n; apply/fsubsetP.
     apply/bigcup_sup=> //; exact: mem_index_enum.
-  rewrite /seq_rename -[in RHS](map_id xs); apply/eq_in_map=> x Px.
-  by apply namesNNE; eauto.
-- move=> n n' xs; rewrite big_tnth => /bigcup_finP [i _ Pin e].
+  rewrite renamesE -[in RHS](map_id xs); apply/eq_in_map=> x Px.
+  by apply finsupp2_names; eauto.
+- move=> xs n n'; rewrite big_tnth => /bigcup_finP [i _ Pin e].
   suff e': rename (fperm2 n n') (tnth (in_tuple xs) i) = tnth (in_tuple xs) i.
-    move: {e e'} n' (namesTeq Pin e'); apply/fsubsetP.
+    move: {e e'} n' (minsupp2_names Pin e'); apply/fsubsetP.
     apply/bigcup_sup=> //; exact: mem_index_enum.
   rewrite (tnth_nth (tnth (in_tuple xs) i)) /=.
   by move: {Pin} i (tnth _ _)=> [i Pi] /= x; rewrite -{2}e {e} (nth_map x).
 Qed.
 
-Definition seq_nominalMixin := NominalMixin seq_renameP.
-Canonical seq_nominalType := Eval hnf in NominalType (seq T') seq_nominalMixin.
-
-Lemma renamesE s xs : rename s xs = [seq rename s x | x <- xs].
-Proof. by []. Qed.
+Definition seq_decNominalMixin := DecNominalRawMixin seq_namesP.
+Canonical seq_decNominalType :=
+  Eval hnf in DecNominalType (seq T) seq_decNominalMixin.
 
 Lemma namessP n xs :
   reflect (exists2 x, x \in xs & n \in names x) (n \in names xs).
@@ -1370,33 +1550,31 @@ rewrite {1}/names /= /seq_names; elim: xs=> [|x xs IH].
 by rewrite big_cons IH.
 Qed.
 
-Global Instance nth_eqvar : {eqvar (@nth T')}.
+Global Instance nth_eqvar : Equivariant (@nth T).
 Proof.
-move=> s d _ <- xs _ <- n _ <-.
-rewrite !renamesE; have [in_xs|nin] := boolP (n < size xs).
-  by rewrite (nth_map d).
+apply/eqvfun3P => s d xs n; rewrite !renamesE.
+have [in_xs|nin] := boolP (n < size xs); first by rewrite (nth_map d).
 by rewrite -leqNgt in nin; rewrite 2?nth_default // size_map.
 Qed.
 
-Global Instance nil_eqvar : {eqvar (@nil T')}.
+Global Instance nil_eqvar : Equivariant (@nil T).
 Proof. by []. Qed.
 
-Global Instance cons_eqvar : {eqvar (@cons T')}.
-Proof. by move=> s x _ <- xs _ <-. Qed.
+Global Instance cons_eqvar : Equivariant (@cons T).
+Proof. by apply/eqvfun2P. Qed.
 
-Global Instance cat_eqvar : {eqvar @cat T'}.
-Proof. by move=> s xs _ <- ys _ <-; rewrite 2!renamesE -map_cat. Qed.
+Global Instance cat_eqvar : Equivariant (@cat T).
+Proof. by apply/eqvfun2P=> s xs ys; rewrite 2!renamesE -map_cat. Qed.
 
-Global Instance size_eqvar : {eqvar (@size T')}.
-Proof. by move=> s xs _ <-; rewrite renamesE size_map. Qed.
+Global Instance size_eqvar : Equivariant (@size T).
+Proof. by apply/eqvfunP=> s xs; rewrite renamesE size_map. Qed.
 
 Lemma namess1 x xs : names (x :: xs) = names x :|: names xs.
 Proof. by rewrite 2!namessE. Qed.
 
-Global Instance nseq_eqvar: {eqvar @nseq T'}.
+Global Instance nseq_eqvar: Equivariant (@nseq T).
 Proof.
-move=> s k _ <- v _ <-; rewrite renameT; apply/esym.
-by rewrite renamesE map_nseq.
+by apply/eqvfun2P=> s k v; rewrite renameT renamesE map_nseq.
 Qed.
 
 Lemma names_nseq k x : names (nseq k x) = if 0 < k then names x else fset0.
@@ -1408,24 +1586,27 @@ move=> n_x; apply/namessP; exists x=> //.
 by apply/nseqP; split.
 Qed.
 
-Global Instance take_eqvar : {eqvar @take T'}.
+Global Instance take_eqvar : Equivariant (@take T).
 Proof.
-by move=> s k _ <- xs _ <-; rewrite renameT renamesE -map_take.
+by apply/eqvfun2P=> s k xs; rewrite renameT renamesE -map_take.
 Qed.
 
-Global Instance drop_eqvar : {eqvar @drop T'}.
+Global Instance drop_eqvar : Equivariant (@drop T).
 Proof.
-by move=> s k _ <- xs _ <-; rewrite renameT renamesE -map_drop.
+by apply/eqvfun2P=> s k xs; rewrite renameT renamesE -map_drop.
 Qed.
 
-End SeqNominalType.
+End SeqDecNominalType.
 
-Global Instance map_eqvar (T' S' : nominalType) : {eqvar (@map T' S')}.
+Global Instance map_eqvar (T S : decNominalType) : Equivariant (@map T S).
 Proof.
-by move=> s f g fg xs _ <-; elim: xs => [|x xs IH] /=; finsupp.
+apply/eqvfun2P=> s f xs; rewrite renamesE -map_comp.
+by elim: xs => [|x xs IH] //=; rewrite rename_funE IH.
 Qed.
 
 Section SumNominalType.
+
+Variable T S : decNominalType.
 
 Implicit Types (x y : T + S).
 
@@ -1441,23 +1622,28 @@ Definition sum_names x :=
   | inr x => names x
   end.
 
-Lemma sum_renameP : Nominal.axioms sum_rename sum_names.
+Lemma sum_renameP : DecNominal.axioms sum_rename sum_names.
 Proof.
 split.
 - by move=> ?? [x|x] //=; rewrite renameA.
-- by move=> ?? [x|x] //= => /namesNNE h /h ->.
-- by move=> ?? [x|x] /namesTeq Pin [/Pin ?].
+- by move=> [x|x] ?? //= => /finsupp2_names h /h ->.
+- by move=> [x|x] ?? /minsupp2_names Pin [/Pin ?].
 Qed.
 
-Definition sum_nominalMixin := NominalMixin sum_renameP.
-Canonical sum_nominalType := Eval hnf in NominalType (T + S) sum_nominalMixin.
+Definition sum_decNominalMixin := DecNominalMixin sum_renameP.
+Canonical sum_renamingType :=
+  Eval hnf in RenamingType (T + S) sum_decNominalMixin.
+Canonical sum_nominalType :=
+  Eval hnf in NominalType (T + S) sum_decNominalMixin.
+Canonical sum_decNominalType :=
+  Eval hnf in DecNominalType (T + S) sum_decNominalMixin.
 
 End SumNominalType.
 
 Section OptionNominalType.
 
-Variable S' : nominalType.
-Implicit Type x : option S'.
+Variable T : decNominalType.
+Implicit Type x : option T.
 
 Definition option_rename s x := omap (rename s) x.
 
@@ -1467,29 +1653,35 @@ Definition option_names x :=
   | None => fset0
   end.
 
-Lemma option_renameP : Nominal.axioms option_rename option_names.
+Lemma option_renameP : DecNominal.axioms option_rename option_names.
 Proof.
 split.
 - by move=> ?? [x|] //=; rewrite renameA.
-- by move=> ?? [x|] //= => /namesNNE h /h ->.
-- by move=> ?? [x|] // /namesTeq Pin [/Pin ?].
+- by move=> [x|] ?? //= => /finsupp2_names h /h ->.
+- by move=> [x|] ?? // /minsupp2_names Pin [/Pin ?].
 Qed.
 
-Definition option_nominalMixin := NominalMixin option_renameP.
+Definition option_decNominalMixin := DecNominalMixin option_renameP.
+Canonical option_renamingType :=
+  Eval hnf in RenamingType (option T) option_decNominalMixin.
 Canonical option_nominalType :=
-  Eval hnf in NominalType (option S') option_nominalMixin.
+  Eval hnf in NominalType (option T) option_decNominalMixin.
+Canonical option_decNominalType :=
+  Eval hnf in DecNominalType (option T) option_decNominalMixin.
 
 Lemma renameoE s x : rename s x = omap (rename s) x.
 Proof. by []. Qed.
 
-Global Instance Some_eqvar : {eqvar (@Some S')}.
-Proof. by move=> s ?? <-. Qed.
+Global Instance Some_eqvar : Equivariant (@Some T).
+Proof. exact/eqvfunP. Qed.
 
-Global Instance None_eqvar : {eqvar (@None S')}.
+Global Instance None_eqvar : Equivariant (@None T).
 Proof. by []. Qed.
 
-Global Instance isSome_eqvar : {eqvar (@isSome S')}.
-Proof. by move=> s [?|] _ <-. Qed.
+Global Instance isSome_eqvar : Equivariant (@isSome T).
+Proof. by apply/eqvfunP => s [?|]. Qed.
+
+
 
 Global Instance match_option_eqvar
   π (x1 x2 : option S') b11 b12 b21 b22 :
