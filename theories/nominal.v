@@ -3,6 +3,8 @@ From Coq Require Import Logic.FunctionalExtensionality.
 From Coq Require Import Logic.PropExtensionality.
 From Coq Require Import Logic.Description.
 
+From HB Require Import structures.
+
 From mathcomp Require Import
   ssreflect ssrfun ssrbool ssrnat eqtype seq choice fintype tuple bigop
   generic_quotient.
@@ -33,15 +35,11 @@ CoInductive name : Type := Name of nat.
 
 Definition nat_of_name (n : name) := let: Name n := n in n.
 
-Canonical name_newType := Eval hnf in [newType for nat_of_name].
-Definition name_eqMixin := [eqMixin of name by <:].
-Canonical name_eqType := Eval hnf in EqType name name_eqMixin.
-Definition name_choiceMixin := [choiceMixin of name by <:].
-Canonical name_choiceType := Eval hnf in ChoiceType name name_choiceMixin.
-Definition name_countMixin := [countMixin of name by <:].
-Canonical name_countType := Eval hnf in CountType name name_countMixin.
-Definition name_ordMixin := [ordMixin of name by <:].
-Canonical name_ordType := Eval hnf in OrdType name name_ordMixin.
+HB.instance Definition _ := [isNew for nat_of_name].
+HB.instance Definition _ := [Equality of name by <:].
+HB.instance Definition _ := [Choice of name by <:].
+HB.instance Definition _ := [Countable of name by <:].
+HB.instance Definition _ := [Ord of name by <:].
 
 Section Fresh.
 
@@ -150,7 +148,7 @@ Qed.
 
 End AvoidDef.
 
-Module Renaming.
+Module RenamingProps.
 
 Section Properties.
 
@@ -176,8 +174,8 @@ Definition finsupp2 x N :=
   forall n n',
     n \notin N -> n' \notin N -> rename (fperm2 n n') x = x.
 
-Lemma rename1 x N : finsupp x N -> rename 1 x = x.
-Proof. by move=> ->; rewrite // supp1 fdisjoint0s. Qed.
+Lemma rename1 x : (exists N, finsupp x N) -> rename 1 x = x.
+Proof. by case=> [? ->]; rewrite // supp1 fdisjoint0s. Qed.
 
 Lemma finsupp2_finsupp x N : finsupp2 x N -> finsupp x N.
 move=> fs s.
@@ -218,47 +216,16 @@ Qed.
 
 End Properties.
 
-Section ClassDef.
+End RenamingProps.
 
-Record axioms T (rename : {fperm name} -> T -> T) := Axioms {
-  _ : left_id rename;
-  _ : associative rename;
-}.
-
-Record mixin_of T := Mixin {
+HB.mixin Record hasRenaming T := {
   rename : {fperm name} -> T -> T;
-  _ : axioms rename
+  rename1 : RenamingProps.left_id rename;
+  renameA : RenamingProps.associative rename;
 }.
 
-Definition class_of T := mixin_of T.
-
-Structure type := Pack {sort; _ : class_of sort}.
-Local Coercion sort : type >-> Sortclass.
-Variables (T : Type) (cT : type).
-Definition class := let: Pack _ c as cT' := cT return class_of cT' in c.
-Definition clone c of phant_id class c := @Pack T c.
-Let xT := let: Pack T _ := cT in T.
-Notation xclass := (class : class_of xT).
-
-End ClassDef.
-
-Module Import Exports.
-Coercion sort : type >-> Sortclass.
-Notation renamingType := type.
-Notation renamingMixin := mixin_of.
-Notation RenamingMixin := Mixin.
-Notation RenamingType T m := (@Pack T m).
-Notation "[ 'renamingType' 'of' T 'for' cT ]" :=  (@clone T cT _ idfun)
-  (at level 0, format "[ 'renamingType'  'of'  T  'for'  cT ]") : form_scope.
-Notation "[ 'renamingType' 'of' T ]" := (@clone T _ _ id)
-  (at level 0, format "[ 'renamingType'  'of'  T ]") : form_scope.
-End Exports.
-
-End Renaming.
-Export Renaming.Exports.
-
-Definition rename (T : renamingType) :=
-  Renaming.rename (Renaming.class T).
+#[short(type="renamingType")]
+HB.structure Definition Renaming := {T of hasRenaming T}.
 
 Section RenamingTheory.
 
@@ -268,12 +235,6 @@ Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
 Implicit Types (s : {fperm name}) (x : T) (n : name) (N : {fset name}).
-
-Lemma renameA s1 s2 x : rename s1 (rename s2 x) = rename (s1 * s2) x.
-Proof. by case: T s1 s2 x=> [? [? [? ?]] ?]. Qed.
-
-Lemma rename1 x : rename 1 x = x.
-Proof. by case: T x=> [? [? [? ?]]]. Qed.
 
 Lemma renameK s : cancel (@rename T s) (@rename T s^-1).
 Proof. by move=> x; rewrite renameA fperm_mulVs rename1. Qed.
@@ -289,16 +250,16 @@ End RenamingTheory.
 Prenex Implicits renameA rename1 renameK renameKV rename_inj.
 
 Definition finsupp (T : renamingType) (x : T) N :=
-  Renaming.finsupp (@rename T) x N.
+  RenamingProps.finsupp (@rename T) x N.
 
 Definition finsupp2 (T : renamingType) (x : T) N :=
-  Renaming.finsupp2 (@rename T) x N.
+  RenamingProps.finsupp2 (@rename T) x N.
 
 Definition minsupp (T : renamingType) (x : T) N :=
-  Renaming.minsupp (@rename T) x N.
+  RenamingProps.minsupp (@rename T) x N.
 
 Definition minsupp2 (T : renamingType) (x : T) N :=
-  Renaming.minsupp2 (@rename T) x N.
+  RenamingProps.minsupp2 (@rename T) x N.
 
 Section Support.
 
@@ -317,7 +278,7 @@ by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N n'_N.
 Qed.
 
 Lemma finsupp2_finsupp x N : finsupp2 x N -> finsupp x N.
-Proof. apply: Renaming.finsupp2_finsupp; exact: renameA. Qed.
+Proof. apply: RenamingProps.finsupp2_finsupp; exact: renameA. Qed.
 
 Lemma finsuppS x N1 N2 : fsubset N1 N2 -> finsupp x N1 -> finsupp x N2.
 Proof.
@@ -368,7 +329,7 @@ Lemma minsupp2_minsupp x N :
   minsupp2 x N ->
   minsupp x N.
 Proof.
-by move=> fs ms; apply: Renaming.minsupp2_minsupp.
+by move=> fs ms; apply: RenamingProps.minsupp2_minsupp.
 Qed.
 
 End Support.
@@ -384,15 +345,19 @@ Local Open Scope fperm_scope.
 
 Definition rename_fun s f x := rename s (f (rename s^-1 x)).
 
-Lemma rename_funP : Renaming.axioms rename_fun.
+Lemma rename_fun1 : RenamingProps.left_id rename_fun.
 Proof.
-split => [f|s1 s2 f]; apply: funE => x; rewrite /rename_fun.
-- by rewrite fperm1V !rename1.
-- by rewrite !renameA fperm_inv_mul.
+by move=> ?; apply: funE => ?; rewrite /rename_fun fperm1V !rename1.
 Qed.
 
-Definition fun_renamingMixin := RenamingMixin rename_funP.
-Canonical fun_renamingType := RenamingType (T -> S) fun_renamingMixin.
+Lemma rename_funA : RenamingProps.associative rename_fun.
+Proof.
+move=> s1 s2 f; apply: funE => ?.
+by rewrite /rename_fun !renameA fperm_inv_mul.
+Qed.
+
+HB.instance Definition _ :=
+  hasRenaming.Build (T -> S) rename_fun1 rename_funA.
 
 Lemma rename_funE s f x : rename s f (rename s x) = rename s (f x).
 Proof. by rewrite -{2}[x](renameK s). Qed.
@@ -408,241 +373,76 @@ Qed.
 
 End RenameFunction.
 
-Module Nominal.
-
-Section Axioms.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Variable T : Type.
-
-Record axioms (r : {fperm name} -> T -> T) := Axioms {
-  _ : Renaming.associative r;
-  _ : forall x, exists N, Renaming.finsupp r x N;
+HB.mixin Record Renaming_isNominal T of Renaming T := {
+  nominalP : forall x : T, exists N, finsupp x N;
 }.
 
-Lemma renamingAxioms r : axioms r -> Renaming.axioms r.
-Proof.
-case=> rA fs; split => // x; case: (fs x) => N; exact: Renaming.rename1.
-Qed.
+#[short(type="nominalType")]
+HB.structure Definition Nominal :=
+  {T of Renaming_isNominal T & hasRenaming T}.
 
-End Axioms.
-
-Section Mixins.
-
-Definition raw_mixin_of (T : renamingType) :=
-  forall x : T, exists N, finsupp x N.
-
-Record mixin_of T := Mixin {
+HB.factory Record isNominal T := {
   rename : {fperm name} -> T -> T;
-  _ : axioms rename;
+  renameA : RenamingProps.associative rename;
+  nominalP : forall x : T, exists N, RenamingProps.finsupp rename x N;
 }.
 
-Definition mixin_ofP T (mT : mixin_of T) : axioms (rename mT) :=
-  let: Mixin _ ax := mT in ax.
+HB.builders Context T of isNominal T.
 
-Definition renamingMixin T (mT : mixin_of T) :=
-  RenamingMixin (renamingAxioms (mixin_ofP mT)).
+HB.instance Definition _ :=
+  hasRenaming.Build T (fun x => RenamingProps.rename1 (nominalP x)) renameA.
 
-Definition nominalMixin T (mT : mixin_of T) :
-  raw_mixin_of (Renaming.Pack (renamingMixin mT)) :=
-  let: Mixin _ (Axioms _ ax) := mT in ax.
+HB.instance Definition _ :=
+  Renaming_isNominal.Build T nominalP.
 
-End Mixins.
+HB.end.
 
-Section ClassDef.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Record class_of T := Class {
-  base : Renaming.class_of T;
-  mixin : raw_mixin_of (Renaming.Pack base);
-}.
-Local Coercion base : class_of >-> Renaming.class_of.
-
-Structure type := Pack {sort; _ : class_of sort}.
-Local Coercion sort : type >-> Sortclass.
-Variables (T : Type) (cT : type).
-Definition class := let: Pack _ c as cT' := cT return class_of cT' in c.
-Definition clone c of phant_id class c := @Pack T c.
-Let xT := let: Pack T _ := cT in T.
-Notation xclass := (class : class_of xT).
-
-Definition pack :=
-  fun b bT m & phant_id (Renaming.class bT) b => Pack (@Class T b m).
-
-(* Inheritance *)
-Definition renamingType := @Renaming.Pack cT xclass.
-
-End ClassDef.
-
-Module Import Exports.
-Coercion base : class_of >-> Renaming.class_of.
-Coercion sort : type >-> Sortclass.
-Coercion renamingMixin : mixin_of >-> Renaming.mixin_of.
-Coercion renamingType : type >-> Renaming.type.
-Canonical renamingType.
-Coercion nominalMixin : mixin_of >-> raw_mixin_of.
-Notation NominalMixin := Mixin.
-Notation nominalType := type.
-Notation NominalType T m := (@pack T _ _ m id).
-Notation "[ 'nominalType' 'of' T 'for' cT ]" :=  (@clone T cT _ idfun)
-  (at level 0, format "[ 'nominalType'  'of'  T  'for'  cT ]") : form_scope.
-Notation "[ 'nominalType' 'of' T ]" := (@clone T _ _ id)
-  (at level 0, format "[ 'nominalType'  'of'  T ]") : form_scope.
-End Exports.
-
-End Nominal.
-Export Nominal.Exports.
-
-Section NominalTheory.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Variable T : nominalType.
-
-Implicit Types x y : T.
-
-Lemma nominalP x : exists N, finsupp x N.
-Proof. by case: T x => [? [??]]. Qed.
-
-End NominalTheory.
-
-Module DecNominal.
-
-Section Axioms.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Record raw_axioms (T : renamingType) (names : T -> {fset name}) := RawAxioms {
-  _ : forall x, finsupp2 x (names x);
-  _ : forall x, minsupp2 x (names x);
-}.
-
-Record axioms T rename names := Axioms {
-  _ : @Renaming.associative T rename;
-  _ : forall x, Renaming.finsupp2 rename x (names x);
-  _ : forall x, Renaming.minsupp2 rename x (names x);
-}.
-
-Lemma nominalAxioms T rename names :
-  @axioms T rename names ->
-  Nominal.axioms rename.
-Proof.
-case=> rA fs _; split => // x; exists (names x).
-exact: Renaming.finsupp2_finsupp.
-Qed.
-
-End Axioms.
-
-Section Mixins.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Record raw_mixin_of (T : renamingType) := RawMixin {
+HB.mixin Record Renaming_isDecNominal T of Renaming T := {
   names : T -> {fset name};
-  _ : raw_axioms names;
+  finsupp2_names : forall x : T, finsupp2 x (names x);
+  minsupp2_names : forall x : T, minsupp2 x (names x);
 }.
 
-Record mixin_of T := Mixin {
-  rename_ : {fperm name} -> T -> T;
-  names_ : T -> {fset name};
-  _ : axioms rename_ names_;
+HB.factory Record isDecNominal T := {
+  rename : {fperm name} -> T -> T;
+  names : T -> {fset name};
+  renameA : RenamingProps.associative rename;
+  finsupp2_names : forall x : T, RenamingProps.finsupp2 rename x (names x);
+  minsupp2_names : forall x : T, RenamingProps.minsupp2 rename x (names x);
 }.
 
-Definition mixin_ofP T (mT : mixin_of T) : axioms (rename_ mT) (names_ mT) :=
-  let: Mixin _ _ ax := mT in ax.
+HB.builders Context T of isDecNominal T.
 
-Definition nominalMixin T (mT : mixin_of T) :=
-  Nominal.Mixin (nominalAxioms (mixin_ofP mT)).
-
-Lemma raw_axioms_of_mixin T (mT : mixin_of T) :
-  @raw_axioms (Renaming.Pack (nominalMixin mT)) (names_ mT).
+Lemma rename1 : RenamingProps.left_id rename.
 Proof.
-case: mT => [r n [rA fs2 ms2]] /=.
-have fs : forall x, Renaming.finsupp r x (n x).
-  move=> x; exact: Renaming.finsupp2_finsupp.
-split => // x; exact: Renaming.minsupp2_minsupp.
+move=> x; apply: RenamingProps.rename1; exists (names x).
+apply: RenamingProps.finsupp2_finsupp.
+- exact: renameA.
+- exact: finsupp2_names.
 Qed.
 
-Definition rawDecNominalMixin T (mT : mixin_of T) :
-  raw_mixin_of (Renaming.Pack (nominalMixin mT)) :=
-  RawMixin (raw_axioms_of_mixin mT).
+HB.instance Definition _ :=
+  hasRenaming.Build T rename1 renameA.
 
-End Mixins.
+Lemma nominalP (x : T) : exists N, finsupp x N.
+Proof.
+exists (names x).
+apply: RenamingProps.finsupp2_finsupp.
+- exact: renameA.
+- exact: finsupp2_names.
+Qed.
 
-Section ClassDef.
+HB.instance Definition _ :=
+  Renaming_isNominal.Build T nominalP.
 
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
+HB.instance Definition _ :=
+  Renaming_isDecNominal.Build T finsupp2_names minsupp2_names.
 
-Record class_of T := Class {
-  base_ord : Ord.class_of T;
-  base_nom : Nominal.class_of T;
-  mixin : raw_mixin_of (Renaming.Pack base_nom);
-}.
-Local Coercion base_ord : class_of >-> Ord.class_of.
-Local Coercion base_nom : class_of >-> Nominal.class_of.
+HB.end.
 
-Structure type := Pack {sort; _ : class_of sort}.
-Local Coercion sort : type >-> Sortclass.
-Variables (T : Type) (cT : type).
-Definition class := let: Pack _ c as cT' := cT return class_of cT' in c.
-Definition clone c of phant_id class c := @Pack T c.
-Let xT := let: Pack T _ := cT in T.
-Notation xclass := (class : class_of xT).
-
-Definition pack :=
-  fun b_ord bT_ord & phant_id (Ord.class bT_ord) b_ord =>
-  fun b_nom bT_nom & phant_id (Nominal.class bT_nom) b_nom =>
-  fun m => Pack (@Class T b_ord b_nom m).
-
-(* Inheritance *)
-Definition eqType := @Equality.Pack cT xclass.
-Definition choiceType := @Choice.Pack cT xclass.
-Definition ordType := @Ord.Pack cT xclass.
-Definition renamingType := @Renaming.Pack cT xclass.
-Definition nominalType := @Nominal.Pack cT xclass.
-
-End ClassDef.
-
-Module Import Exports.
-Coercion nominalMixin : mixin_of >-> Nominal.mixin_of.
-Coercion base_ord : class_of >-> Ord.class_of.
-Coercion base_nom : class_of >-> Nominal.class_of.
-Coercion sort : type >-> Sortclass.
-Coercion eqType : type >-> Equality.type.
-Canonical eqType.
-Coercion choiceType : type >-> Choice.type.
-Canonical choiceType.
-Coercion ordType : type >-> Ord.type.
-Canonical ordType.
-Coercion renamingType : type >-> Renaming.type.
-Canonical renamingType.
-Coercion nominalType : type >-> Nominal.type.
-Canonical nominalType.
-Notation decNominalType := type.
-Coercion rawDecNominalMixin : mixin_of >-> raw_mixin_of.
-Notation decNominalMixin := mixin_of.
-Notation DecNominalRawMixin := RawMixin.
-Notation DecNominalMixin := Mixin.
-Notation DecNominalType T m := (@pack T _ _ id _ _ id m).
-Notation "[ 'decNominalType' 'of' T 'for' cT ]" :=  (@clone T cT _ idfun)
-  (at level 0, format "[ 'decNominalType'  'of'  T  'for'  cT ]") : form_scope.
-Notation "[ 'decNominalType' 'of' T ]" := (@clone T _ _ id)
-  (at level 0, format "[ 'decNominalType'  'of'  T ]") : form_scope.
-End Exports.
-
-End DecNominal.
-Export DecNominal.Exports.
-
-Definition names (T : decNominalType) :=
-  DecNominal.names (DecNominal.mixin (DecNominal.class T)).
+#[short(type="decNominalType")]
+HB.structure Definition DecNominal :=
+  {T of Renaming_isDecNominal T & hasRenaming T & Ord.Ord T}.
 
 Section DecNominalTheory.
 
@@ -653,14 +453,8 @@ Implicit Types (s : {fperm name}) (x : T) (n : name).
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
-Lemma finsupp2_names x : finsupp2 x (names x).
-Proof. by case: T x => [? [? [?? [? [??]]]]]. Qed.
-
 Lemma finsupp_names x : finsupp x (names x).
 Proof. apply: finsupp2_finsupp; exact: finsupp2_names. Qed.
-
-Lemma minsupp2_names x : minsupp2 x (names x).
-Proof. by case: T x => [? [? [?? [? [??]]]]]. Qed.
 
 Lemma minsupp_names x : minsupp x (names x).
 Proof.
@@ -694,7 +488,7 @@ apply/(iffP eqP).
   by move=> eq0 s; rewrite renameJ // eq0 fdisjointC fdisjoint0s.
 move=> reE; apply/eqP; rewrite eqEfsubset fsub0set andbT.
 apply/fsubsetP=> n inN; move: (reE (fperm2 n (fresh (names x)))).
-by move/(minsupp2_names inN); apply/contraTT; rewrite freshP.
+by move/(minsupp2_names _ _ _ inN); apply/contraTT; rewrite freshP.
 Qed.
 
 Lemma eq_in_renameN s1 s2 x :
@@ -738,22 +532,25 @@ Definition name_rename s n := s n.
 
 Definition name_names n := fset1 n.
 
-Lemma name_renameP : DecNominal.axioms name_rename name_names.
+Lemma name_renameA : RenamingProps.associative name_rename.
+Proof. by rewrite /name_rename; move=> ???; rewrite fpermM. Qed.
+
+Lemma name_names_finsupp2 n :
+  RenamingProps.finsupp2 name_rename n (name_names n).
 Proof.
-rewrite /name_rename /name_names; split.
-- by move=> ???; rewrite fpermM.
-- by move=> n'' n n'; rewrite !in_fset1 !(eq_sym _ n''); apply: fperm2D.
-- by move=> n'' n n' /fset1P <-{n''}; rewrite in_fset1 fperm2L=> ->.
+rewrite /name_rename /name_names.
+by move=> n1 n2; rewrite !in_fset1 !(eq_sym _ n); apply: fperm2D.
 Qed.
 
-Definition name_decNominalMixin :=
-  DecNominalMixin name_renameP.
-Canonical name_renamingType :=
-  RenamingType name name_decNominalMixin.
-Canonical name_nominalType :=
-  Eval hnf in NominalType name name_decNominalMixin.
-Canonical name_decNominalType :=
-  Eval hnf in DecNominalType name name_decNominalMixin.
+Lemma name_names_minsupp2 n :
+  RenamingProps.minsupp2 name_rename n (name_names n).
+Proof.
+rewrite /name_rename /name_names.
+by move=> n1 n2 /fset1P <-{n}; rewrite in_fset1 fperm2L=> ->.
+Qed.
+
+HB.instance Definition _ :=
+  isDecNominal.Build name name_renameA name_names_finsupp2 name_names_minsupp2.
 
 Lemma renamenE s n : rename s n = s n. Proof. by []. Qed.
 
