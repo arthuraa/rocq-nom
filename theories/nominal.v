@@ -195,18 +195,21 @@ have {dis} /IH dis: fdisjoint (supp s) N.
 by rewrite -rA dis fs.
 Qed.
 
-Definition minsupp x N :=
+Definition finsupp_lb x N :=
   forall N', finsupp x N' -> fsubset N N'.
 
-Definition minsupp2 x N :=
+Definition finsupp_lb2 x N :=
   forall n n', n \in N -> rename (fperm2 n n') x = x -> n' \in N.
 
-Lemma minsupp2_minsupp x N :
+Definition minsupp x N :=
+  finsupp x N /\ finsupp_lb x N.
+
+Lemma finsupp_lb2_minsupp x N :
   finsupp x N ->
-  minsupp2 x N ->
+  finsupp_lb2 x N ->
   minsupp x N.
 Proof.
-move=> x_N Nmin N' x_N'; apply/fsubsetP=> n n_N.
+move=> x_N Nmin; split => // N' x_N'; apply/fsubsetP=> n n_N.
 move: (fresh _) (freshP (N :|: N')) => n'.
 rewrite in_fsetU negb_or; case/andP => n'_N n'_N'.
 have [//|n_N'] := boolP (n \in N').
@@ -256,11 +259,14 @@ Definition finsupp (T : renamingType) (x : T) N :=
 Definition finsupp2 (T : renamingType) (x : T) N :=
   RenamingProps.finsupp2 (@rename T) x N.
 
+Definition finsupp_lb (T : renamingType) (x : T) N :=
+  RenamingProps.finsupp_lb (@rename T) x N.
+
+Definition finsupp_lb2 (T : renamingType) (x : T) N :=
+  RenamingProps.finsupp_lb2 (@rename T) x N.
+
 Definition minsupp (T : renamingType) (x : T) N :=
   RenamingProps.minsupp (@rename T) x N.
-
-Definition minsupp2 (T : renamingType) (x : T) N :=
-  RenamingProps.minsupp2 (@rename T) x N.
 
 Section Support.
 
@@ -281,7 +287,7 @@ Qed.
 Lemma finsupp2_finsupp x N : finsupp2 x N -> finsupp x N.
 Proof. apply: RenamingProps.finsupp2_finsupp; exact: renameA. Qed.
 
-Lemma finsuppS x N1 N2 : fsubset N1 N2 -> finsupp x N1 -> finsupp x N2.
+Lemma finsuppS x N1 N2 : N1 :<=: N2 -> finsupp x N1 -> finsupp x N2.
 Proof.
 move=> N1_sub_N2 x_N1 s s_N1; apply: x_N1.
 rewrite !(fdisjointC (supp s)) in s_N1 *; exact: fdisjoint_trans s_N1.
@@ -312,10 +318,10 @@ have {}n_N : s n \in s @: N by apply/imfsetP; eauto.
 by apply/suppPn; apply: contraTN n_N => ?; rewrite (fdisjointP dis).
 Qed.
 
-Lemma minsupp_minsupp2 x N :
+Lemma finsupp_lb_finsupp_lb2 x N :
   finsupp x N ->
-  minsupp x N ->
-  minsupp2 x N.
+  finsupp_lb x N ->
+  finsupp_lb2 x N.
 Proof.
 move=> fs ms n n' n_N fix_x.
 have [//|n'_N] := boolP (n' \in N).
@@ -325,16 +331,16 @@ have n_N': n \notin fperm2 n n' @: N.
 have /fsubsetP/(_ _ n_N) := ms _ fs'; by rewrite (negbTE n_N').
 Qed.
 
-Lemma minsupp2_minsupp x N :
+Lemma finsupp_lb2_minsupp x N :
   finsupp x N ->
-  minsupp2 x N ->
+  finsupp_lb2 x N ->
   minsupp x N.
 Proof.
-by move=> fs ms; apply: RenamingProps.minsupp2_minsupp.
+by move=> fs ms; apply: RenamingProps.finsupp_lb2_minsupp.
 Qed.
 
-Lemma minsupp0 x : minsupp x fset0.
-Proof. by move=> N _; rewrite fsub0set. Qed.
+Lemma minsupp0 x : finsupp x fset0 -> minsupp x fset0.
+Proof. by move=> ?; split => // N _; rewrite fsub0set. Qed.
 
 End Support.
 
@@ -403,39 +409,8 @@ HB.end.
 
 HB.mixin Record Renaming_isDecNominal T of Renaming T := {
   names : T -> {fset name};
-  finsupp_names : forall x : T, finsupp x (names x);
-  minsupp_names : forall x : T, minsupp x (names x);
+  namesP : forall x : T, minsupp x (names x);
 }.
-
-HB.factory Record isDecNominal T := {
-  rename : {fperm name} -> T -> T;
-  names : T -> {fset name};
-  renameA : RenamingProps.associative rename;
-  finsupp_names : forall x : T, RenamingProps.finsupp rename x (names x);
-  minsupp_names : forall x : T, RenamingProps.minsupp rename x (names x);
-}.
-
-HB.builders Context T of isDecNominal T.
-
-Lemma rename1 : RenamingProps.left_id rename.
-Proof.
-move=> x; apply: RenamingProps.rename1; exists (names x).
-exact: finsupp_names.
-Qed.
-
-HB.instance Definition _ :=
-  hasRenaming.Build T rename1 renameA.
-
-Lemma nominalP (x : T) : exists N, finsupp x N.
-Proof. exists (names x); exact: finsupp_names. Qed.
-
-HB.instance Definition _ :=
-  Renaming_isNominal.Build T nominalP.
-
-HB.instance Definition _ :=
-  Renaming_isDecNominal.Build T finsupp_names minsupp_names.
-
-HB.end.
 
 #[short(type="decNominalType")]
 HB.structure Definition DecNominal :=
@@ -450,12 +425,18 @@ Implicit Types (s : {fperm name}) (x : T) (n : name).
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
+Lemma finsupp_names x : finsupp x (names x).
+Proof. by case: (namesP x). Qed.
+
 Lemma finsupp2_names x : finsupp2 x (names x).
 Proof. apply: finsupp_finsupp2; exact: finsupp_names. Qed.
 
-Lemma minsupp2_names x : minsupp2 x (names x).
+Lemma finsupp_lb_names x : finsupp_lb x (names x).
+Proof. by case: (namesP x). Qed.
+
+Lemma finsupp_lb2_names x : finsupp_lb2 x (names x).
 Proof.
-apply: minsupp_minsupp2; [exact: finsupp_names|exact: minsupp_names].
+apply: finsupp_lb_finsupp_lb2; [exact: finsupp_names|exact: finsupp_lb_names].
 Qed.
 
 Lemma mem_names n x (X : {fset name}) :
@@ -467,11 +448,13 @@ rewrite in_fsetU negb_or=> /andP [P /h {h}].
 by apply: contraNT=> Pn; apply/eqP; rewrite finsupp2_names.
 Qed.
 
-Lemma namesP n x :
+(* TODO: Rename this *)
+
+Lemma mem_names' n x :
   reflect (forall n', rename (fperm2 n n') x = x -> n' \in names x)
           (n \in names x).
 Proof.
-apply/(iffP idP); first by move=> n_in n'; apply: minsupp2_names.
+apply/(iffP idP); first by move=> n_in n'; apply: finsupp_lb2_names.
 by apply; rewrite fperm2xx rename1.
 Qed.
 
@@ -479,13 +462,14 @@ Qed.
 Lemma renameJ s x : fdisjoint (supp s) (names x) -> rename s x = x.
 Proof. exact: finsupp_names. Qed.
 
+(* TODO: Rename to names_eq0P *)
 Lemma names0P x : reflect (forall s, rename s x = x) (names x == fset0).
 Proof.
 apply/(iffP eqP).
   by move=> eq0 s; rewrite renameJ // eq0 fdisjointC fdisjoint0s.
 move=> reE; apply/eqP; rewrite eqEfsubset fsub0set andbT.
 apply/fsubsetP=> n inN; move: (reE (fperm2 n (fresh (names x)))).
-by move/(minsupp2_names inN); apply/contraTT; rewrite freshP.
+by move/(finsupp_lb2_names inN); apply/contraTT; rewrite freshP.
 Qed.
 
 Lemma eq_in_renameN s1 s2 x :
@@ -508,15 +492,45 @@ apply/(sameP idP)/(iffP idP)=> Pn.
   rewrite in_fsetU negb_or=> /andP [n'_fresh /suppPn n'_fix].
   rewrite renameA -n'_fix -fperm2J fperm_mulsKV -renameA.
   rewrite (inj_eq (@rename_inj T s)); apply: contra n'_fresh=> /eqP.
-  by apply/minsupp2_names.
+  by apply/finsupp_lb2_names.
 apply/(@mem_names _ _ (names (rename s x) :|: supp s))=> n'.
 rewrite in_fsetU negb_or=> /andP [n'_fresh /suppPn n'_fix].
 rewrite -(inj_eq (@rename_inj T s)) renameA -(fperm_mulsKV s (_ * _)).
 rewrite fperm2J n'_fix -renameA; apply: contra n'_fresh=> /eqP.
-by apply/minsupp2_names.
+by apply/finsupp_lb2_names.
 Qed.
 
 End DecNominalTheory.
+
+HB.factory Record isDecNominal T := {
+  rename : {fperm name} -> T -> T;
+  names : T -> {fset name};
+  renameA : RenamingProps.associative rename;
+  namesP : forall x : T, RenamingProps.minsupp rename x (names x);
+}.
+
+HB.builders Context T of isDecNominal T.
+
+Lemma rename1 : RenamingProps.left_id rename.
+Proof.
+move=> x; apply: RenamingProps.rename1; exists (names x).
+by case: (namesP x).
+Qed.
+
+HB.instance Definition _ :=
+  hasRenaming.Build T rename1 renameA.
+
+Lemma nominalP (x : T) : exists N, finsupp x N.
+Proof. by exists (names x); case: (namesP x). Qed.
+
+HB.instance Definition _ :=
+  Renaming_isNominal.Build T nominalP.
+
+HB.instance Definition _ :=
+  Renaming_isDecNominal.Build T namesP.
+
+HB.end.
+
 
 Section NameNominal.
 
@@ -532,23 +546,17 @@ Definition name_names n := fset1 n.
 Lemma name_renameA : RenamingProps.associative name_rename.
 Proof. by rewrite /name_rename; move=> ???; rewrite fpermM. Qed.
 
-Lemma name_names_finsupp n :
-  RenamingProps.finsupp name_rename n (name_names n).
-Proof.
-rewrite /name_rename /name_names.
-by move=> s; rewrite fdisjoints1 mem_suppN => /eqP ->.
-Qed.
-
-Lemma name_names_minsupp n :
+Lemma name_namesP n :
   RenamingProps.minsupp name_rename n (name_names n).
 Proof.
-apply: RenamingProps.minsupp2_minsupp; first exact: name_names_finsupp.
 rewrite /name_rename /name_names.
-by move=> n1 n2 /fset1P <-{n}; rewrite in_fset1 fperm2L=> ->.
+apply: RenamingProps.finsupp_lb2_minsupp.
+- by move=> s; rewrite fdisjoints1 mem_suppN => /eqP ->.
+- by move=> n1 n2 /fset1P <-{n}; rewrite in_fset1 fperm2L=> ->.
 Qed.
 
 HB.instance Definition _ :=
-  isDecNominal.Build name name_renameA name_names_finsupp name_names_minsupp.
+  isDecNominal.Build name name_renameA name_namesP.
 
 Lemma renamenE s n : rename s n = s n. Proof. by []. Qed.
 
@@ -578,14 +586,11 @@ Implicit Types x y : T.
 
 Definition trivial_names x : {fset name} := fset0.
 
-Lemma trivial_names_finsupp x : finsupp x (trivial_names x).
-Proof. by move=> ? _; rewrite renameT. Qed.
-
 Lemma trivial_names_minsupp x : minsupp x (trivial_names x).
-Proof. move=> ? ?; exact: fsub0set. Qed.
+Proof. by apply: minsupp0 => s _; rewrite renameT. Qed.
 
 HB.instance Definition _ :=
-  Renaming_isDecNominal.Build T trivial_names_finsupp trivial_names_minsupp.
+  Renaming_isDecNominal.Build T trivial_names_minsupp.
 
 HB.instance Definition _ :=
   DecNominal_isTrivial.Build T renameT.
@@ -698,6 +703,14 @@ move=> eqv_f; rewrite -{2}[Nx]fset0U.
 apply: app_finsupp; exact: equivariantP.
 Qed.
 
+Lemma app_has_finsupp_eqv (f : T -> S) x :
+  Equivariant f ->
+  (exists N, finsupp x N) ->
+  exists N, finsupp (f x) N.
+Proof.
+move=> eqv_f [Nx x_Nx]; exists Nx; exact: app_finsupp_eqv.
+Qed.
+
 Lemma app_finsupp_eqv_inj (f : T -> S) x N :
   Equivariant f -> injective f ->
   finsupp (f x) N ->
@@ -708,13 +721,12 @@ have {1} <- : rename s f = f by apply: equivariantP; rewrite fdisjoints0.
 by rewrite rename_funE (fx_N _ s_N).
 Qed.
 
-Lemma app_minsupp_inj (f : T -> S) x N :
+Lemma app_minsupp_eqv (f : T -> S) x N :
   Equivariant f -> injective f ->
-  finsupp x N -> minsupp x N ->
-  minsupp (f x) N.
+  minsupp x N -> minsupp (f x) N.
 Proof.
-move=> eqv_f inj_f x_N x_N_min N' fx_N'.
-by apply: x_N_min; apply: app_finsupp_eqv_inj.
+move=> eqv_f inj_f [x_N x_N_min]; split; first by exact: app_finsupp_eqv.
+by move=> N' x_N'; apply: x_N_min; apply: app_finsupp_eqv_inj.
 Qed.
 
 Lemma app_finsupp2 (f : T -> S -> R) x y Nf Nx Ny :
@@ -735,6 +747,15 @@ rewrite -[_ :|: _]fset0U fsetUA.
 apply: app_finsupp2; exact: equivariantP.
 Qed.
 
+Lemma app_has_finsupp2_eqv (f : T -> S -> R) x y :
+  Equivariant f ->
+  (exists N, finsupp x N) -> (exists N, finsupp y N) ->
+  exists N, finsupp (f x y) N.
+Proof.
+move=> fs_f [Nx xNx] [Ny yNx]; exists (Nx :|: Ny).
+exact: app_finsupp2_eqv.
+Qed.
+
 Lemma app_finsupp2_eqv_inj (f : T -> S -> R) x y N :
   Equivariant f -> injective2 f ->
   finsupp (f x y) N ->
@@ -747,14 +768,14 @@ have xy_N (s : {fperm name}) :
 by split=> ??; rewrite xy_N.
 Qed.
 
-Lemma app_minsupp2_inj (f : T -> S -> R) x Nx y Ny :
+Lemma app_minsupp2_eqv (f : T -> S -> R) x Nx y Ny :
   Equivariant f -> injective2 f ->
-  finsupp x Nx -> finsupp y Ny ->
   minsupp x Nx -> minsupp y Ny ->
   minsupp (f x y) (Nx :|: Ny).
 Proof.
-move=> eqv_f inj_f x_Nx y_Ny min_Nx min_Ny N.
-move=> /app_finsupp2_eqv_inj-/(_ inj_f) [x_N y_N].
+move=> eqv_f inj_f [x_Nx min_Nx] [y_Ny min_Ny]; split.
+  exact: app_finsupp2_eqv.
+move=> N /app_finsupp2_eqv_inj-/(_ inj_f) [x_N y_N].
 by rewrite fsubUset min_Nx // min_Ny.
 Qed.
 
@@ -869,8 +890,7 @@ Implicit Type (p : T * S).
 
 Lemma prod_nominalP p : exists N, finsupp p N.
 Proof.
-case: p => x y; have [Nx xP] := nominalP x; have [Ny yP] := nominalP y.
-exists (Nx :|: Ny); exact: app_finsupp2_eqv xP yP.
+case: p => x y; apply: app_has_finsupp2_eqv; exact: nominalP.
 Qed.
 
 HB.instance Definition _ :=
@@ -891,22 +911,14 @@ Implicit Type (p : T * S).
 
 Definition prod_names p := names p.1 :|: names p.2.
 
-Lemma prod_names_finsupp p : finsupp p (prod_names p).
+Lemma prod_namesP p : minsupp p (prod_names p).
 Proof.
-case: p => x y; apply: app_finsupp2_eqv; exact: finsupp_names.
-Qed.
-
-Lemma prod_names_minsupp p : minsupp p (prod_names p).
-Proof.
-case: p=> x y.
-apply/app_minsupp2_inj; do ?[apply: finsupp_names|apply: minsupp_names].
+case: p => x y; apply: app_minsupp2_eqv; do ?[apply: namesP].
 by move=> ???? [].
 Qed.
 
 HB.instance Definition _ :=
-  Renaming_isDecNominal.Build (T * S)%type
-    prod_names_finsupp
-    prod_names_minsupp.
+  Renaming_isDecNominal.Build (T * S)%type prod_namesP.
 
 Lemma namespE p : names p = names p.1 :|: names p.2.
 Proof. by []. Qed.
@@ -1012,9 +1024,8 @@ Variable T : nominalType.
 Implicit Type (xs : seq T).
 
 Lemma seq_renameP xs : exists N, finsupp xs N.
-elim: xs => [|x xs [Nxs IH]]; first by exists fset0.
-have [Nx xP] := nominalP x; exists (Nx :|: Nxs).
-by apply: app_finsupp2_eqv.
+elim: xs => [|x xs IH]; first by exists fset0.
+apply: app_has_finsupp2_eqv => //; exact: nominalP.
 Qed.
 
 HB.instance Definition _ :=
@@ -1032,24 +1043,16 @@ Implicit Type (xs : seq T).
 
 Definition seq_names xs := \bigcup_(x <- xs) names x.
 
-Lemma seq_names_finsupp xs : finsupp xs (seq_names xs).
+Lemma seq_namesP xs : minsupp xs (seq_names xs).
 Proof.
 rewrite /seq_names; elim: xs => [|x xs IH] //=.
-rewrite big_cons; apply: app_finsupp2_eqv => //; exact: finsupp_names.
-Qed.
-
-Lemma seq_names_minsupp xs : minsupp xs (seq_names xs).
-Proof.
-rewrite /seq_names; elim: xs => [|x xs IH].
-  rewrite big_nil; exact: minsupp0.
-rewrite big_cons; apply: app_minsupp2_inj => //; first by move=> ???? [].
-- exact: finsupp_names.
-- exact: seq_names_finsupp.
-- exact: minsupp_names.
+  by rewrite big_nil; apply: minsupp0.
+rewrite big_cons; apply: app_minsupp2_eqv => [???? []||] //.
+exact: namesP.
 Qed.
 
 HB.instance Definition _ :=
-  Renaming_isDecNominal.Build (seq T) seq_names_finsupp seq_names_minsupp.
+  Renaming_isDecNominal.Build (seq T) seq_namesP.
 
 Lemma namessP n xs :
   reflect (exists2 x, x \in xs & n \in names x) (n \in names xs).
@@ -1152,8 +1155,7 @@ Variable T S : nominalType.
 
 Lemma sum_rename_nominalP (x : T + S) : exists N, finsupp x N.
 Proof.
-by case: x => x; have [N xP] := nominalP x; exists N;
-apply: app_finsupp_eqv.
+by case: x => x; apply: app_has_finsupp_eqv; apply: nominalP.
 Qed.
 
 HB.instance Definition _ :=
@@ -1161,7 +1163,7 @@ HB.instance Definition _ :=
 
 End SumNominalType.
 
-Section DecNominalType.
+Section SumDecNominalType.
 
 Variable T S : decNominalType.
 
@@ -1173,96 +1175,32 @@ Definition sum_names x :=
   | inr x => names x
   end.
 
-Lemma sum_names_finsupp x : finsupp x (sum_names x).
+Lemma sum_namesP x : minsupp x (sum_names x).
 Proof.
-case: x => x; apply: app_finsupp_eqv; exact: finsupp_names.
+case: x => x; apply: app_minsupp_eqv; do ?[exact: namesP];
+by move=> ?? [].
 Qed.
 
-Lemma sum_names_minsupp2 x : minsupp2 x (
+HB.instance Definition _ :=
+  Renaming_isDecNominal.Build (T + S)%type sum_namesP.
 
+End SumDecNominalType.
 
-Lemma sum_renameP : DecNominal.axioms sum_rename sum_names.
-Proof.
-split.
-- by move=> [x|x] ?? //= => /finsupp2_names h /h ->.
-- by move=> [x|x] ?? /minsupp2_names Pin [/Pin ?].
-Qed.
+Section OptionRenamingType.
 
-Definition sum_decNominalMixin := DecNominalMixin sum_renameP.
-Canonical sum_renamingType :=
-  Eval hnf in RenamingType (T + S) sum_decNominalMixin.
-Canonical sum_nominalType :=
-  Eval hnf in NominalType (T + S) sum_decNominalMixin.
-Canonical sum_decNominalType :=
-  Eval hnf in DecNominalType (T + S) sum_decNominalMixin.
-
-
-
-
-Section SumNominalType.
-
-Variable T S : decNominalType.
-
-Implicit Types (x y : T + S).
-
-Definition sum_rename s x :=
-  match x with
-  | inl x => inl (rename s x)
-  | inr x => inr (rename s x)
-  end.
-
-Definition sum_names x :=
-  match x with
-  | inl x => names x
-  | inr x => names x
-  end.
-
-Lemma sum_renameP : DecNominal.axioms sum_rename sum_names.
-Proof.
-split.
-- by move=> ?? [x|x] //=; rewrite renameA.
-- by move=> [x|x] ?? //= => /finsupp2_names h /h ->.
-- by move=> [x|x] ?? /minsupp2_names Pin [/Pin ?].
-Qed.
-
-Definition sum_decNominalMixin := DecNominalMixin sum_renameP.
-Canonical sum_renamingType :=
-  Eval hnf in RenamingType (T + S) sum_decNominalMixin.
-Canonical sum_nominalType :=
-  Eval hnf in NominalType (T + S) sum_decNominalMixin.
-Canonical sum_decNominalType :=
-  Eval hnf in DecNominalType (T + S) sum_decNominalMixin.
-
-End SumNominalType.
-
-Section OptionNominalType.
-
-Variable T : decNominalType.
+Variable T : renamingType.
 Implicit Type x : option T.
 
 Definition option_rename s x := omap (rename s) x.
 
-Definition option_names x :=
-  match x with
-  | Some x => names x
-  | None => fset0
-  end.
+Lemma option_rename1 : RenamingProps.left_id option_rename.
+Proof. by case=> //= a; rewrite rename1. Qed.
 
-Lemma option_renameP : DecNominal.axioms option_rename option_names.
-Proof.
-split.
-- by move=> ?? [x|] //=; rewrite renameA.
-- by move=> [x|] ?? //= => /finsupp2_names h /h ->.
-- by move=> [x|] ?? // /minsupp2_names Pin [/Pin ?].
-Qed.
+Lemma option_renameA : RenamingProps.associative option_rename.
+Proof. by move=> ?? [] //= a; rewrite renameA. Qed.
 
-Definition option_decNominalMixin := DecNominalMixin option_renameP.
-Canonical option_renamingType :=
-  Eval hnf in RenamingType (option T) option_decNominalMixin.
-Canonical option_nominalType :=
-  Eval hnf in NominalType (option T) option_decNominalMixin.
-Canonical option_decNominalType :=
-  Eval hnf in DecNominalType (option T) option_decNominalMixin.
+HB.instance Definition _ :=
+  hasRenaming.Build (option T) option_rename1 option_renameA.
 
 Lemma renameoE s x : rename s x = omap (rename s) x.
 Proof. by []. Qed.
@@ -1276,51 +1214,74 @@ Proof. by []. Qed.
 Global Instance isSome_eqvar : Equivariant (@isSome T).
 Proof. by apply/eqvfunP => s [?|]. Qed.
 
+End OptionRenamingType.
 
+Global Instance obind_eqvar (T S : renamingType) : Equivariant (@obind T S).
+Proof. by apply/eqvfun2P => s f [x|] //=; rewrite rename_funE. Qed.
 
-Global Instance match_option_eqvar
-  π (x1 x2 : option S') b11 b12 b21 b22 :
-  nomR π x1 x2 ->
-  nomR π b11 b12 ->
-  nomR π b21 b22 ->
-  nomR π
-       match x1 with
-       | Some x => b11 x : S
-       | None => b21
-       end
-       match x2 with
-       | Some x => b12 x
-       | None => b22
-       end | 2.
-Proof. move=> <- ??; case: x1=> * /=; finsupp. Qed.
+Global Instance oapp_eqvar (T S : renamingType) : Equivariant (@oapp T S).
+Proof. by apply/eqvfun3P => s f x [a|] //=; rewrite rename_funE. Qed.
+
+Global Instance omap_eqvar (T S : renamingType) : Equivariant (@omap T S).
+Proof. by apply/eqvfun2P => s f [a|] //=; rewrite rename_funE. Qed.
+
+Global Instance pmap_eqvar (T S : renamingType) : Equivariant (@pmap T S).
+Proof.
+apply/eqvfun2P => /= s f.
+elim=> [|x xs IH] //=; rewrite IH.
+rewrite -!rename_funE.
+admit.
+Admitted.
+
+Section OptionNominalType.
+
+Variable T : nominalType.
+Implicit Types (x : option T) (a : T).
+
+Lemma option_rename_nominalP x : exists N, finsupp x N.
+Proof.
+case: x=> [a|]; last by exists fset0.
+apply: app_has_finsupp_eqv; exact: nominalP.
+Qed.
+
+HB.instance Definition _ :=
+  Renaming_isNominal.Build (option T) option_rename_nominalP.
 
 End OptionNominalType.
 
-Global Instance obind_eqvar (T' S' : nominalType) : {eqvar (@obind T' S')}.
-Proof. by move=> s f g fg [x|] _ <- //=; apply: fg. Qed.
+Section OptionDecNominalType.
 
-Global Instance oapp_eqvar (T' S' : nominalType) : {eqvar (@oapp T' S')}.
-Proof. by move=> s f g fg ??? [x|] _ <- //=; finsupp. Qed.
+Variable T : decNominalType.
+Implicit Type x : option T.
 
-Global Instance omap_eqvar (T' S' : nominalType) : {eqvar (@omap T' S')}.
-Proof. by move=> s f g fg [x|] /= y <- //=; finsupp. Qed.
+Definition option_names x :=
+  match x with
+  | Some x => names x
+  | None => fset0
+  end.
 
-Section OptionTrivial.
+Lemma option_renameP x : minsupp x (option_names x).
+Proof.
+case: x => [a|]; last exact: minsupp0.
+apply: app_minsupp_eqv; [exact: Some_inj|exact: namesP].
+Qed.
 
-Variable T' : trivialNominalType.
+HB.instance Definition _ :=
+  Renaming_isDecNominal.Build (option T) option_renameP.
 
-Let trivial_rename : forall s (x : option T'), rename s x = x.
+End OptionDecNominalType.
+
+Section OptionTrivialNominalType.
+
+Variable T : trivialNominalType.
+
+Lemma option_renameT : forall s (x : option T), rename s x = x.
 Proof. by move=> s [x|]; rewrite renameoE //= renameT. Qed.
 
-Canonical option_trivialNominalType :=
-  TrivialNominalType (option T') (TrivialNominalMixin trivial_rename).
+HB.instance Definition _ :=
+  Renaming_isTrivial.Build (option T) option_renameT.
 
-End OptionTrivial.
-
-Global Instance pmap_eqvar (T' S' : nominalType) : {eqvar (@pmap T' S')}.
-Proof.
-by move=> s f g fg xs _ <-; elim: xs => [|x xs IH] //=; finsupp.
-Qed.
+End OptionTrivialNominalType.
 
 Section SetNominalType.
 
