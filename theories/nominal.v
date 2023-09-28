@@ -620,26 +620,173 @@ HB.instance Definition _ := isTrivialNominal.Build string.
 Lemma namesT (T : trivialNominalType) (x : T) : names x = fset0.
 Proof. apply/eqP/names0P=> s; exact: renameT. Qed.
 
-Ltac generalize_in t x k :=
-  let F := fresh "F" in
-  let H := fresh "H" in
-  let Tx := type of x in
-  let Tt := type of t in
-  evar (F : Tx -> Tt);
-  assert (H : t = t); [
-    revert x;
-    match goal with
-    | |- forall x, @?g x = _ =>
-      instantiate (F := g)
-    end;
-    reflexivity|];
-  let T := eval unfold F in F in
-  clear F;
-  clear H;
-  k T.
+Section MemPredRenaming.
+
+Variable T : renamingType.
+
+Implicit Types (p : mem_pred T) (x y : T) (s : {fperm name}).
+
+Definition rename_mem_pred s p : mem_pred T :=
+  Mem (rename s (in_mem^~ p)).
+
+Lemma rename_mem_pred1 : RenamingProps.left_id rename_mem_pred.
+Proof. by case=> p; congr (Mem _); rewrite rename1. Qed.
+
+Lemma rename_mem_predA : RenamingProps.associative rename_mem_pred.
+Proof. by move=> s1 s2 p; congr (Mem _); rewrite -renameA. Qed.
+
+HB.instance Definition _ :=
+  hasRenaming.Build (mem_pred T) rename_mem_pred1 rename_mem_predA.
+
+End MemPredRenaming.
 
 Class Equivariant (T : renamingType) (x : T) :=
   equivariantP : finsupp x fset0.
+
+Lemma rename0 (T : renamingType) (x : T) s :
+  Equivariant x -> rename s x = x.
+Proof. by apply; rewrite fdisjoints0. Qed.
+
+Module CommonSupport.
+
+Section Defs.
+
+Open Scope fset_scope.
+
+Record fs_like : Type := FsLike {
+  flval :> {fset name} -> Prop;
+  flvalS : forall N1 N2 : {fset name}, N1 :<=: N2 -> flval N1 -> flval N2;
+  flval_ex : exists N, flval N;
+}.
+
+Definition mk (T : nominalType) (x : T) :=
+  @FsLike (finsupp x) (@finsuppS _ x) (nominalP x).
+
+Definition fs_like_True :=
+  @FsLike (fun _ => True) (fun _ _ _ H => H) ltac:(by exists fset0).
+
+Definition fs_like_and_def (P Q : fs_like) N := P N /\ Q N.
+
+Lemma fs_like_and_subproof1 P Q N1 N2 :
+  N1 :<=: N2 -> fs_like_and_def P Q N1 -> fs_like_and_def P Q N2.
+Proof. move=> sub [H1 H2]; split; exact: (flvalS sub). Qed.
+
+Lemma fs_like_and_subproof2 P Q : exists N, fs_like_and_def P Q N.
+Proof.
+have [N1 PN1] := flval_ex P; have [N2 QN2] := flval_ex Q.
+exists (N1 :|: N2); split.
+- exact: (flvalS (fsubsetUl N1 N2)).
+- exact: (flvalS (fsubsetUr N1 N2)).
+Qed.
+
+Definition fs_like_and (P Q : fs_like) :=
+  @FsLike (fs_like_and_def P Q)
+          (@fs_like_and_subproof1 P Q)
+          (@fs_like_and_subproof2 P Q).
+
+Lemma find (Ps : seq fs_like) :
+  exists N, foldr and True [seq P N | P : fs_like <- Ps].
+Proof.
+have [N NP] := flval_ex (foldr fs_like_and fs_like_True Ps).
+exists N; elim: Ps => [|P Ps IH] //= in NP *.
+by case: NP => ??; split; eauto.
+Qed.
+
+End Defs.
+
+End CommonSupport.
+
+Definition BLOCK := True.
+
+Ltac destruct_ands H :=
+  simpl in H;
+  repeat lazymatch type of H with
+  | _ /\ _ => destruct H as [? H]
+  | True => clear H
+  end.
+
+Ltac collect_finsupps_aux Ps k :=
+  lazymatch goal with
+  | [ |- BLOCK -> _ ] =>
+      intros _;
+      let N := fresh "N" in
+      let NP := fresh "NP" in
+      destruct (CommonSupport.find Ps) as [N NP];
+      destruct_ands NP;
+      k N
+  | [ |- forall x : ?T, _ ] =>
+      let x := fresh "x" in
+      intros x;
+      first [
+          let Ps' := constr:(CommonSupport.mk x :: Ps) in
+          first [ collect_finsupps_aux Ps' | fail 2 ]
+        | collect_finsupps_aux Ps ]
+  end.
+
+Ltac collect_finsupps k :=
+  generalize (I : BLOCK);
+  repeat match goal with
+  | [ H : _ |- _ ] => revert H
+  end;
+  collect_finsupps_aux constr:(Nil CommonSupport.fs_like) k.
+
+(* TODO: rename this *)
+Lemma eqfun_rename (T S : renamingType) s (f g : T -> S) :
+  (forall x, rename s (f x) = g (rename s x)) ->
+  rename s f = g.
+Proof.
+move=> efg; apply: funE => x.
+by rewrite -[x](renameKV s) rename_funE efg.
+Qed.
+
+Ltac simpl_rename_eq_fun T :=
+  match eval hnf in T with
+  | _ -> _ =>
+      let x := fresh "x" in
+      apply: eqfun_rename;
+      intros x;
+      simpl
+  end.
+
+Ltac solve_rename_eq :=
+  simpl;
+  repeat (reflexivity || lazymatch goal with
+  | [ x  : ?T,
+      Nx : finsupp ?x ?N,
+      s_N : is_true (supp ?s :#: ?N)%fset
+      |- rename ?s ?x = ?x ] =>
+      exact (Nx s s_N)
+  | [ |- rename ?s ?x = ?x :> ?T ] =>
+      first [exact: renameT|exact: rename0|simpl_rename_eq_fun T]
+  | [ |- rename _ _ = rename _ _ ] =>
+      fail 1 "Cannot handle equality between two renamings"
+  | [ |- rename ?s (?f ?x) = ?f' ?x' ] =>
+      rewrite -[LHS]rename_funE;
+      let Ef := fresh "Ef" in
+      let Ex := fresh "Ex" in
+      assert (rename s f = f') as Ef; [solve_rename_eq|];
+      assert (rename s x = x') as Ex; [solve_rename_eq|];
+      rewrite 1?Ef 1?Ex;
+      reflexivity
+  | [ |- rename ?s ?f = ?g :> ?T ] => simpl_rename_eq_fun T
+  | [ |- _ = rename _ _ ] => symmetry
+  end).
+
+Ltac solve_finsupp :=
+  collect_finsupps ltac:(fun N =>
+    match goal with
+    | [ |- exists N', finsupp ?x N' ] =>
+        let s := fresh "s" in
+        let s_N := fresh "s_N" in
+        exists N; intros s s_N; solve_rename_eq
+    end
+  ).
+
+Ltac solve_equivariant :=
+  let s := fresh "s" in
+  let s_N := fresh "s_N" in
+  intros s s_N;
+  solve_rename_eq.
 
 Class HasFinSupp (T : renamingType) (x : T) :=
   has_finsuppP : exists N, finsupp x N.
