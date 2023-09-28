@@ -31,15 +31,23 @@ Proof. exact: functional_extensionality_dep. Qed.
 Lemma uchoose (A : Type) (P : A -> Prop) : (exists! x, P x) -> {x : A | P x}.
 Proof. exact: constructive_definite_description. Qed.
 
+Lemma memE (T : Type) (p q : mem_pred T) :
+  (forall x, in_mem x p = in_mem x q) ->
+  p = q.
+Proof.
+case: p q => [p] [q] e; congr Mem; apply/funE => x.
+exact: (e x).
+Qed.
+
 CoInductive name : Type := Name of nat.
 
 Definition nat_of_name (n : name) := let: Name n := n in n.
 
-HB.instance Definition _ := [isNew for nat_of_name].
-HB.instance Definition _ := [Equality of name by <:].
-HB.instance Definition _ := [Choice of name by <:].
-HB.instance Definition _ := [Countable of name by <:].
-HB.instance Definition _ := [Ord of name by <:].
+#[hnf] HB.instance Definition _ := [isNew for nat_of_name].
+#[hnf] HB.instance Definition _ := [Equality of name by <:].
+#[hnf] HB.instance Definition _ := [Choice of name by <:].
+#[hnf] HB.instance Definition _ := [Countable of name by <:].
+#[hnf] HB.instance Definition _ := [Ord of name by <:].
 
 Section Fresh.
 
@@ -66,7 +74,7 @@ Fixpoint freshk k ns :=
     n |: freshk k' (n |: ns)
   else fset0.
 
-Lemma freshkP k ns : fdisjoint (freshk k ns) ns.
+Lemma freshkP k ns : freshk k ns :#: ns.
 Proof.
 elim: k ns => [|k IH] ns /=; first exact: fdisjoint0s.
 apply/fdisjointP=> n /fsetU1P [->|]; first exact: freshP.
@@ -89,8 +97,8 @@ End Fresh.
 Module Type AvoidSig.
 Local Open Scope fset_scope.
 Parameter avoid : {fset name} -> {fset name} -> {fperm name}.
-Axiom avoidP : forall D A, fdisjoint (avoid D A @: A) D.
-Axiom supp_avoid : forall D A, fdisjoint (supp (avoid D A)) (A :\: D).
+Axiom avoidP : forall D A, (avoid D A @: A) :#: D.
+Axiom supp_avoid : forall D A, supp (avoid D A) :#: (A :\: D).
 End AvoidSig.
 
 Module Export AvoidDef : AvoidSig.
@@ -105,7 +113,7 @@ Definition avoid D A :=
   let s_ok (s : {fperm name}) := s @: ns_old == ns_new in
   odflt 1 (fpick s_ok ss).
 
-Lemma avoidP D A : fdisjoint (avoid D A @: A) D.
+Lemma avoidP D A : (avoid D A @: A) :#: D.
 Proof.
 rewrite /avoid.
 move: (size_freshk (size (A :&: D)) (A :|: D)).
@@ -128,7 +136,7 @@ have [s sub im_s] := find_fperm Psize.
 by rewrite enum_fpermE in sub; move: (P s sub); rewrite im_s eqxx.
 Qed.
 
-Lemma supp_avoid D A : fdisjoint (supp (avoid D A)) (A :\: D).
+Lemma supp_avoid D A : supp (avoid D A) :#: (A :\: D).
 Proof.
 rewrite /avoid.
 move: (size_freshk (size (A :&: D)) (A :|: D)).
@@ -169,7 +177,7 @@ Implicit Types (n : name).
 Hypothesis rA : associative rename.
 
 Definition finsupp x N :=
-  forall s, fdisjoint (supp s) N -> rename s x = x.
+  forall s, supp s :#: N -> rename s x = x.
 
 Definition finsupp2 x N :=
   forall n n',
@@ -230,6 +238,12 @@ HB.mixin Record hasRenaming T := {
 
 #[short(type="renamingType")]
 HB.structure Definition Renaming := {T of hasRenaming T}.
+
+(*
+#[short(type="renamingOrdType")]
+HB.structure Definition RenamingOrd :=
+  {T of hasRenaming T & Ord.Ord T}.
+*)
 
 Section RenamingTheory.
 
@@ -342,7 +356,26 @@ Qed.
 Lemma minsupp0 x : finsupp x fset0 -> minsupp x fset0.
 Proof. by move=> ?; split => // N _; rewrite fsub0set. Qed.
 
+Lemma minsuppP x N : minsupp x N ->
+  forall N', reflect (finsupp x N') (N :<=: N').
+Proof.
+move=> [x_N minN] N'; apply/(iffP idP); last exact: minN.
+move=> N_N'; exact: finsuppS x_N.
+Qed.
+
 End Support.
+
+Class Equivariant (T : renamingType) (x : T) :=
+  equivariantP : finsupp x fset0.
+
+Lemma eqvarI (T : renamingType) (x : T) :
+  (forall s, rename s x = x) ->
+  Equivariant x.
+Proof. move=> e s _; exact: e. Qed.
+
+Lemma rename0 (T : renamingType) (x : T) s :
+  Equivariant x -> rename s x = x.
+Proof. by apply; rewrite fdisjoints0. Qed.
 
 Section RenameFunction.
 
@@ -366,6 +399,7 @@ move=> s1 s2 f; apply: funE => ?.
 by rewrite /rename_fun !renameA fperm_inv_mul.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   hasRenaming.Build (T -> S) rename_fun1 rename_funA.
 
@@ -382,6 +416,36 @@ by rewrite -rename_funE fs_x // fs_f //.
 Qed.
 
 End RenameFunction.
+
+Lemma funER (T S : renamingType) s (f g : T -> S) :
+  (forall x, rename s (f x) = g (rename s x)) ->
+  rename s f = g.
+Proof.
+move=> efg; apply: funE => x.
+by rewrite -[x](renameKV s) rename_funE efg.
+Qed.
+
+Lemma eqvarIf (T S : renamingType) (f : T -> S) :
+  (forall s x, rename s (f x) = f (rename s x)) ->
+  Equivariant f.
+Proof.
+move=> e; apply/eqvarI=> s; apply/funER=> x; exact: e.
+Qed.
+
+Lemma eqvarIf2 (T S R : renamingType) (f : T -> S -> R) :
+  (forall s x y, rename s (f x y) = f (rename s x) (rename s y)) ->
+  Equivariant f.
+Proof.
+move=> e; apply/eqvarI=> s; do 2![apply/funER=> ?]; exact: e.
+Qed.
+
+Lemma eqvarIf3 (T S R U : renamingType) (f : T -> S -> R -> U) :
+  (forall s x y z, rename s (f x y z) =
+                     f (rename s x) (rename s y) (rename s z)) ->
+  Equivariant f.
+Proof.
+move=> e; apply/eqvarI=> s; do 3![apply/funER=> ?]; exact: e.
+Qed.
 
 HB.mixin Record Renaming_isNominal T of Renaming T := {
   nominalP : forall x : T, exists N, finsupp x N;
@@ -407,11 +471,19 @@ HB.instance Definition _ :=
 
 HB.end.
 
+(*
+#[short(type="nominalOrdType")]
+HB.structure Definition NominalOrd :=
+  {T of Renaming_isNominal T & hasRenaming T & Ord.Ord T}.
+*)
+
 HB.mixin Record Renaming_isDecNominal T of Renaming T := {
   names : T -> {fset name};
   namesP : forall x : T, minsupp x (names x);
 }.
 
+(* FIXME: Adding Nominal as a superclass breaks the inference of
+  trivialNominalType for nat *)
 #[short(type="decNominalType")]
 HB.structure Definition DecNominal :=
   {T of Renaming_isDecNominal T & hasRenaming T & Ord.Ord T}.
@@ -459,7 +531,7 @@ by apply; rewrite fperm2xx rename1.
 Qed.
 
 (* TODO: Mark as deprecated *)
-Lemma renameJ s x : fdisjoint (supp s) (names x) -> rename s x = x.
+Lemma renameJ s x : supp s :#: names x -> rename s x = x.
 Proof. exact: finsupp_names. Qed.
 
 (* TODO: Rename to names_eq0P *)
@@ -499,6 +571,12 @@ rewrite -(inj_eq (@rename_inj T s)) renameA -(fperm_mulsKV s (_ * _)).
 rewrite fperm2J n'_fix -renameA; apply: contra n'_fresh=> /eqP.
 by apply/finsupp_lb2_names.
 Qed.
+
+Lemma names_fsubsetP x N : reflect (finsupp x N) (names x :<=: N).
+Proof. exact: (minsuppP (namesP x)). Qed.
+
+Lemma names0 x : Equivariant x -> names x = fset0.
+Proof. by move=> eqv_x; apply/eqP/names0P=> s; rewrite rename0. Qed.
 
 End DecNominalTheory.
 
@@ -555,6 +633,7 @@ apply: RenamingProps.finsupp_lb2_minsupp.
 - by move=> n1 n2 /fset1P <-{n}; rewrite in_fset1 fperm2L=> ->.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   isDecNominal.Build name name_renameA name_namesP.
 
@@ -611,11 +690,11 @@ HB.instance Definition _ :=
 
 HB.end.
 
-HB.instance Definition _ := isTrivialNominal.Build unit.
-HB.instance Definition _ := isTrivialNominal.Build bool.
-HB.instance Definition _ := isTrivialNominal.Build nat.
-HB.instance Definition _ := isTrivialNominal.Build ascii.
-HB.instance Definition _ := isTrivialNominal.Build string.
+#[hnf] HB.instance Definition _ := isTrivialNominal.Build unit.
+#[hnf] HB.instance Definition _ := isTrivialNominal.Build bool.
+#[hnf] HB.instance Definition _ := isTrivialNominal.Build nat.
+#[hnf] HB.instance Definition _ := isTrivialNominal.Build ascii.
+#[hnf] HB.instance Definition _ := isTrivialNominal.Build string.
 
 Lemma namesT (T : trivialNominalType) (x : T) : names x = fset0.
 Proof. apply/eqP/names0P=> s; exact: renameT. Qed.
@@ -638,14 +717,24 @@ Proof. by move=> s1 s2 p; congr (Mem _); rewrite -renameA. Qed.
 HB.instance Definition _ :=
   hasRenaming.Build (mem_pred T) rename_mem_pred1 rename_mem_predA.
 
+Lemma rename_memE s x p : in_mem (rename s x) (rename s p) = in_mem x p.
+Proof. by rewrite /in_mem /= rename_funE. Qed.
+
+Global Instance in_mem_eqvar : Equivariant (@in_mem T).
+Proof.
+apply/eqvarIf2 => /= s x [p] /=; rewrite /in_mem /= /in_mem /=.
+by rewrite rename_funE.
+Qed.
+
+Lemma memER s (p q : mem_pred T) :
+  (forall x, in_mem x p = in_mem (rename s x) q) ->
+  rename s p = q.
+Proof.
+move=> e; apply/memE=> x.
+by rewrite -[x in LHS](renameKV s) rename_memE e renameKV.
+Qed.
+
 End MemPredRenaming.
-
-Class Equivariant (T : renamingType) (x : T) :=
-  equivariantP : finsupp x fset0.
-
-Lemma rename0 (T : renamingType) (x : T) s :
-  Equivariant x -> rename s x = x.
-Proof. by apply; rewrite fdisjoints0. Qed.
 
 Module CommonSupport.
 
@@ -730,105 +819,95 @@ Ltac collect_finsupps k :=
   end;
   collect_finsupps_aux constr:(Nil CommonSupport.fs_like) k.
 
-(* TODO: rename this *)
-Lemma eqfun_rename (T S : renamingType) s (f g : T -> S) :
-  (forall x, rename s (f x) = g (rename s x)) ->
-  rename s f = g.
-Proof.
-move=> efg; apply: funE => x.
-by rewrite -[x](renameKV s) rename_funE efg.
-Qed.
+Ltac maybe_solve flag t :=
+  tryif (guard flag = 1) then solve [t]
+  else first [t | shelve].
 
-Ltac simpl_rename_eq_fun T :=
-  match eval hnf in T with
-  | _ -> _ =>
+Ltac simpl_rename_eq_fun strict :=
+  lazymatch goal with
+  | [ |- rename ?s (fun _ => _) = (fun _ => _) ] =>
       let x := fresh "x" in
-      apply: eqfun_rename;
+      apply: funER;
       intros x;
-      simpl
-  end.
+      simpl;
+      simpl_rename_eq strict
+  end
 
-Ltac solve_rename_eq :=
+with simpl_rename_eq_app strict :=
+  lazymatch goal with
+  | [ |- rename ?s (?f ?x) = ?f' ?x' ] =>
+      rewrite -[LHS]rename_funE;
+      let Ef := fresh "Ef" in
+      let Ex := fresh "Ex" in
+      assert (rename s f = f') as Ef;
+      [maybe_solve strict ltac:(simpl_rename_eq strict)|];
+      assert (rename s x = x') as Ex;
+      [maybe_solve strict ltac:(simpl_rename_eq strict)|];
+      rewrite 1?Ef 1?Ex;
+      maybe_solve strict reflexivity
+  end
+
+with simpl_rename_eq_match strict :=
+  lazymatch goal with
+  | [ |- rename ?s (match ?x with _ => _ end) =
+         match ?y with _ => _ end ] =>
+      let Ex := fresh "Ex" in
+      assert (rename s x = y) as Ex;
+      [maybe_solve strict ltac:(simpl_rename_eq strict)|];
+      rewrite -[in RHS]Ex; clear Ex; destruct x; simpl;
+      maybe_solve strict ltac:(simpl_rename_eq strict)
+  end
+
+with simpl_rename_eq_eqvar strict :=
+  lazymatch goal with
+  | [ |- rename ?s ?x = ?x :> ?T ] => apply (rename0 s _)
+  end
+
+with simpl_rename_eq strict :=
   simpl;
-  repeat (reflexivity || lazymatch goal with
+  (reflexivity || assumption || exact: renameT ||
+  lazymatch goal with
   | [ x  : ?T,
       Nx : finsupp ?x ?N,
       s_N : is_true (supp ?s :#: ?N)%fset
       |- rename ?s ?x = ?x ] =>
       exact (Nx s s_N)
-  | [ |- rename ?s ?x = ?x :> ?T ] =>
-      first [exact: renameT|exact: rename0|simpl_rename_eq_fun T]
   | [ |- rename _ _ = rename _ _ ] =>
       fail 1 "Cannot handle equality between two renamings"
-  | [ |- rename ?s (?f ?x) = ?f' ?x' ] =>
-      rewrite -[LHS]rename_funE;
-      let Ef := fresh "Ef" in
-      let Ex := fresh "Ex" in
-      assert (rename s f = f') as Ef; [solve_rename_eq|];
-      assert (rename s x = x') as Ex; [solve_rename_eq|];
-      rewrite 1?Ef 1?Ex;
-      reflexivity
-  | [ |- rename ?s ?f = ?g :> ?T ] => simpl_rename_eq_fun T
+  | [ |- rename ?s ?f = ?g :> ?T ] =>
+      first [
+          simpl_rename_eq_eqvar strict
+        | simpl_rename_eq_app strict
+        | simpl_rename_eq_fun strict
+        | simpl_rename_eq_match strict
+        ]
   | [ |- _ = rename _ _ ] => symmetry
   end).
 
-Ltac solve_finsupp :=
+Ltac solve_rename_eq := simpl_rename_eq ltac:(1).
+
+Ltac simpl_finsupp strict :=
   collect_finsupps ltac:(fun N =>
     match goal with
     | [ |- exists N', finsupp ?x N' ] =>
         let s := fresh "s" in
         let s_N := fresh "s_N" in
-        exists N; intros s s_N; solve_rename_eq
+        exists N; intros s s_N; simpl_rename_eq strict
     end
   ).
 
-Ltac solve_equivariant :=
+Ltac solve_finsupp := simpl_finsupp ltac:(1).
+
+Ltac simpl_equivariant strict :=
   let s := fresh "s" in
   let s_N := fresh "s_N" in
   intros s s_N;
-  solve_rename_eq.
+  simpl_rename_eq strict.
+
+Ltac solve_equivariant := simpl_equivariant ltac:(1).
 
 Class HasFinSupp (T : renamingType) (x : T) :=
   has_finsuppP : exists N, finsupp x N.
-
-Lemma funER (T S : renamingType) s (f g : T -> S) :
-  (forall x, f (rename s x) = g (rename s x)) <->
-  f = g.
-Proof.
-split => [|-> //].
-move=> efg; apply/funE => x; by rewrite -[x](renameKV s) efg.
-Qed.
-
-Lemma eqvfunP (T S : renamingType) (f : T -> S) :
-  finsupp f fset0 <->
-  forall s x, f (rename s x) = rename s (f x).
-Proof.
-split.
-- by move=> fs_f s x; rewrite -{1}(fs_f s) ?fdisjoints0 // rename_funE.
-- move=> fs_f s _.
-  by apply/(funER s) => x; rewrite rename_funE fs_f.
-Qed.
-
-Lemma eqvfun2P (T S R : renamingType) (f : T -> S -> R) :
-  finsupp f fset0 <->
-  forall s x y, f (rename s x) (rename s y) = rename s (f x y).
-Proof.
-rewrite eqvfunP; split.
-  by move=> eq_f s x y; rewrite eq_f rename_funE.
-move=> eq_f s x; apply/funE => y.
-by rewrite -[y](renameKV s) eq_f rename_funE.
-Qed.
-
-Lemma eqvfun3P (T S R W : renamingType) (f : T -> S -> R -> W) :
-  finsupp f fset0 <->
-  forall s x y z,
-  f (rename s x) (rename s y) (rename s z) = rename s (f x y z).
-Proof.
-rewrite eqvfun2P; split.
-  by move=> eq_f s x y z; rewrite eq_f rename_funE.
-move=> eq_f s x y; apply/funE => z.
-by rewrite -[z](renameKV s) eq_f rename_funE.
-Qed.
 
 Section FinSuppProps.
 
@@ -911,7 +990,7 @@ Proof.
 move=> eqv_f inj_f fxy_N.
 have xy_N (s : {fperm name}) :
     supp s :#: N -> (rename s x = x) * (rename s y = y).
-  by move=> /fxy_N; move/eqvfun2P: eqv_f => <- /inj_f.
+  by move=> /fxy_N; rewrite -!rename_funE rename0; case/inj_f.
 by split=> ??; rewrite xy_N.
 Qed.
 
@@ -927,6 +1006,12 @@ by rewrite fsubUset min_Nx // min_Ny.
 Qed.
 
 End FinSuppProps.
+
+#[global]
+Instance eq_op_eqvar (T : decNominalType) : Equivariant (@eq_op T).
+Proof.
+apply/eqvarIf2 => /= s x y; rewrite inj_eq //; exact: @rename_inj.
+Qed.
 
 Section ProdRenamingType.
 
@@ -947,6 +1032,7 @@ Proof. by rewrite /prod_rename; case=> ??; rewrite /= !rename1. Qed.
 Lemma prod_renameA : RenamingProps.associative prod_rename.
 Proof. by rewrite /prod_rename; move=> ?? [x y]; rewrite !renameA. Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   hasRenaming.Build (T * S)%type prod_rename1 prod_renameA.
 
@@ -955,74 +1041,17 @@ Proof. by []. Qed.
 
 #[global]
 Instance pair_equivariant : Equivariant (@pair T S).
-Proof. by apply/eqvfun2P. Qed.
+Proof. by apply/eqvarIf2. Qed.
 
 #[global]
 Instance fst_equivariant : Equivariant (@fst T S).
-Proof. by rewrite /Equivariant; apply/eqvfunP => s [x y]. Qed.
+Proof. by apply/eqvarIf=> s []. Qed.
 
 #[global]
 Instance snd_equivariant : Equivariant (@snd T S).
-Proof. by rewrite /Equivariant; apply/eqvfunP => s [x y]. Qed.
+Proof. by apply/eqvarIf=> s []. Qed.
 
 End ProdRenamingType.
-
-#[global]
-Instance curry_equivariant (T S R : renamingType) (f : T -> S -> R) :
-  Equivariant (fun p => f (fst p) (snd p)) ->
-  Equivariant f | 2.
-Proof.
-by move=> /eqvfunP eq_f; apply/eqvfun2P => s x y; rewrite (eq_f s (x, y)).
-Qed.
-
-#[global]
-Instance app_equivariant (T S R : renamingType)
-  (f : T -> S -> R) (g : T -> S) :
-  Equivariant f ->
-  Equivariant g ->
-  Equivariant (fun x => f x (g x)).
-Proof.
-move=> /eqvfun2P eq_f /eqvfunP eq_g; apply/eqvfunP => s x.
-by rewrite eq_g eq_f.
-Qed.
-
-#[global]
-Instance const_has_finsupp (T : renamingType) (S : nominalType) (x : S) :
-  HasFinSupp (fun _ : T => x).
-Proof.
-have [N xP] := nominalP x; exists N => s dis.
-by apply/funE => y; rewrite -[x in RHS](xP s).
-Qed.
-
-#[global]
-Instance equivariant_has_finsupp (T : renamingType) (x : T) :
-  Equivariant x -> HasFinSupp x | 3.
-Proof. by move=> ?; exists fset0. Qed.
-
-#[global]
-Instance curry_has_finsupp (T S R : renamingType) (f : T -> S -> R) :
-  HasFinSupp (fun p => f (fst p) (snd p)) ->
-  HasFinSupp f.
-Proof.
-case=> N fP; exists N => s dis.
-apply/funE => x; apply/funE => y.
-pose p := (x, y).
-by rewrite -[x]/(p.1) -[y]/(p.2) -[f p.1 p.2]/((fun p => f p.1 p.2) p) -(fP s).
-Qed.
-
-#[global]
-Instance app_has_finsupp (T S R : renamingType)
-  (f : T -> S -> R) (g : T -> S) :
-  HasFinSupp f ->
-  HasFinSupp g ->
-  HasFinSupp (fun x => f x (g x)).
-Proof.
-case=> Nf fP; case=> Ng gP.
-exists (Nf :|: Ng)%fset => s; rewrite fdisjointUr.
-case/andP => dis_f dis_g; apply/funE => x.
-rewrite -[in RHS](fP s) // -[in RHS](gP s) //.
-by rewrite -[x](renameKV s) !rename_funE.
-Qed.
 
 Section ProdNominalType.
 
@@ -1040,6 +1069,7 @@ Proof.
 case: p => x y; apply: app_has_finsupp2_eqv; exact: nominalP.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   Renaming_isNominal.Build (T * S)%type prod_nominalP.
 
@@ -1064,6 +1094,7 @@ case: p => x y; apply: app_minsupp2_eqv; do ?[apply: namesP].
 by move=> ???? [].
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   Renaming_isDecNominal.Build (T * S)%type prod_namesP.
 
@@ -1120,6 +1151,7 @@ case: fs_f => [f [N fs]]; exists N => s dis; apply: fsfun_val_inj => /=.
 exact: fs dis.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   isNominal.Build {fsfun T -> S} rename_fsfunA rename_fsfun_nominalP.
 
@@ -1148,6 +1180,7 @@ rewrite /seq_rename.
 by move=> ???; rewrite -map_comp (eq_map (@renameA T _ _)).
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   hasRenaming.Build (seq T) seq_rename1 seq_renameA.
 
@@ -1158,7 +1191,7 @@ Global Instance nil_eqvar : Equivariant (@nil T).
 Proof. by []. Qed.
 
 Global Instance cons_eqvar : Equivariant (@cons T).
-Proof. by apply/eqvfun2P. Qed.
+Proof. by apply/eqvarIf2. Qed.
 
 End SeqRenamingType.
 
@@ -1175,6 +1208,7 @@ elim: xs => [|x xs IH]; first by exists fset0.
 apply: app_has_finsupp2_eqv => //; exact: nominalP.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   Renaming_isNominal.Build (seq T) seq_renameP.
 
@@ -1198,6 +1232,7 @@ rewrite big_cons; apply: app_minsupp2_eqv => [???? []||] //.
 exact: namesP.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   Renaming_isDecNominal.Build (seq T) seq_namesP.
 
@@ -1221,23 +1256,23 @@ Qed.
 
 Global Instance nth_eqvar : Equivariant (@nth T).
 Proof.
-apply/eqvfun3P => s d xs n; rewrite !renamesE.
+apply/eqvarIf3 => s d xs n; rewrite !renamesE.
 have [in_xs|nin] := boolP (n < size xs); first by rewrite (nth_map d).
 by rewrite -leqNgt in nin; rewrite 2?nth_default // size_map.
 Qed.
 
 Global Instance cat_eqvar : Equivariant (@cat T).
-Proof. by apply/eqvfun2P=> s xs ys; rewrite 2!renamesE -map_cat. Qed.
+Proof. by apply/eqvarIf2=> s xs ys; rewrite 2!renamesE -map_cat. Qed.
 
 Global Instance size_eqvar : Equivariant (@size T).
-Proof. by apply/eqvfunP=> s xs; rewrite renamesE size_map. Qed.
+Proof. by apply/eqvarIf=> s xs; rewrite renamesE size_map. Qed.
 
 Lemma namess1 x xs : names (x :: xs) = names x :|: names xs.
 Proof. by rewrite 2!namessE. Qed.
 
 Global Instance nseq_eqvar: Equivariant (@nseq T).
 Proof.
-by apply/eqvfun2P=> s k v; rewrite renameT renamesE map_nseq.
+by apply/eqvarIf2=> s k v; rewrite renameT renamesE map_nseq.
 Qed.
 
 Lemma names_nseq k x : names (nseq k x) = if 0 < k then names x else fset0.
@@ -1251,19 +1286,25 @@ Qed.
 
 Global Instance take_eqvar : Equivariant (@take T).
 Proof.
-by apply/eqvfun2P=> s k xs; rewrite renameT renamesE -map_take.
+by apply/eqvarIf2=> s k xs; rewrite renameT renamesE -map_take.
 Qed.
 
 Global Instance drop_eqvar : Equivariant (@drop T).
 Proof.
-by apply/eqvfun2P=> s k xs; rewrite renameT renamesE -map_drop.
+by apply/eqvarIf2=> s k xs; rewrite renameT renamesE -map_drop.
+Qed.
+
+Global Instance mem_seq_eqvar : Equivariant (@mem _ (seq_predType T)).
+Proof.
+apply/eqvarIf=> /= s xs; apply/memER=> /= x.
+rewrite mem_map //; exact: @rename_inj.
 Qed.
 
 End SeqDecNominalType.
 
-Global Instance map_eqvar (T S : decNominalType) : Equivariant (@map T S).
+Global Instance map_eqvar (T S : renamingType) : Equivariant (@map T S).
 Proof.
-apply/eqvfun2P=> s f xs; rewrite renamesE -map_comp.
+apply/eqvarIf2=> s f xs; rewrite renamesE -map_comp.
 by elim: xs => [|x xs IH] //=; rewrite rename_funE IH.
 Qed.
 
@@ -1285,14 +1326,15 @@ Proof. by case=> ? //=; rewrite rename1. Qed.
 Lemma sum_renameA : RenamingProps.associative sum_rename.
 Proof. by move=> ?? [] x //=; rewrite renameA. Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   hasRenaming.Build (T + S)%type sum_rename1 sum_renameA.
 
 Global Instance inl_eqvar : Equivariant (@inl T S).
-Proof. exact/eqvfunP. Qed.
+Proof. exact/eqvarIf. Qed.
 
 Global Instance inr_eqvar : Equivariant (@inr T S).
-Proof. exact/eqvfunP. Qed.
+Proof. exact/eqvarIf. Qed.
 
 End SumRenamingType.
 
@@ -1305,6 +1347,7 @@ Proof.
 by case: x => x; apply: app_has_finsupp_eqv; apply: nominalP.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   Renaming_isNominal.Build (T + S)%type sum_rename_nominalP.
 
@@ -1328,6 +1371,7 @@ case: x => x; apply: app_minsupp_eqv; do ?[exact: namesP];
 by move=> ?? [].
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   Renaming_isDecNominal.Build (T + S)%type sum_namesP.
 
@@ -1346,6 +1390,7 @@ Proof. by case=> //= a; rewrite rename1. Qed.
 Lemma option_renameA : RenamingProps.associative option_rename.
 Proof. by move=> ?? [] //= a; rewrite renameA. Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   hasRenaming.Build (option T) option_rename1 option_renameA.
 
@@ -1353,32 +1398,29 @@ Lemma renameoE s x : rename s x = omap (rename s) x.
 Proof. by []. Qed.
 
 Global Instance Some_eqvar : Equivariant (@Some T).
-Proof. exact/eqvfunP. Qed.
+Proof. exact/eqvarIf. Qed.
 
 Global Instance None_eqvar : Equivariant (@None T).
 Proof. by []. Qed.
 
 Global Instance isSome_eqvar : Equivariant (@isSome T).
-Proof. by apply/eqvfunP => s [?|]. Qed.
+Proof. by apply/eqvarIf => s [?|]. Qed.
 
 End OptionRenamingType.
 
 Global Instance obind_eqvar (T S : renamingType) : Equivariant (@obind T S).
-Proof. by apply/eqvfun2P => s f [x|] //=; rewrite rename_funE. Qed.
+Proof. by apply/eqvarIf2 => s f [x|] //=; rewrite rename_funE. Qed.
 
 Global Instance oapp_eqvar (T S : renamingType) : Equivariant (@oapp T S).
-Proof. by apply/eqvfun3P => s f x [a|] //=; rewrite rename_funE. Qed.
+Proof. by apply/eqvarIf3 => s f x [a|] //=; rewrite rename_funE. Qed.
 
 Global Instance omap_eqvar (T S : renamingType) : Equivariant (@omap T S).
-Proof. by apply/eqvfun2P => s f [a|] //=; rewrite rename_funE. Qed.
+Proof. by apply/eqvarIf2 => s f [a|] //=; rewrite rename_funE. Qed.
 
 Global Instance pmap_eqvar (T S : renamingType) : Equivariant (@pmap T S).
 Proof.
-apply/eqvfun2P => /= s f.
-elim=> [|x xs IH] //=; rewrite IH.
-rewrite -!rename_funE.
-admit.
-Admitted.
+by apply/eqvarIf2 => /= s f; elim=> [|x xs IH] //=; solve_rename_eq.
+Qed.
 
 Section OptionNominalType.
 
@@ -1391,6 +1433,7 @@ case: x=> [a|]; last by exists fset0.
 apply: app_has_finsupp_eqv; exact: nominalP.
 Qed.
 
+#[hnf]
 HB.instance Definition _ :=
   Renaming_isNominal.Build (option T) option_rename_nominalP.
 
@@ -1430,44 +1473,143 @@ HB.instance Definition _ :=
 
 End OptionTrivialNominalType.
 
-Section SetNominalType.
+Section FSetRenamingType.
 
-Variable T' : nominalType.
+Variable T : decNominalType.
 
-Implicit Type X : {fset T'}.
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Implicit Type (X : {fset T}) (x y : T).
 
 Definition fset_rename s X := rename s @: X.
 
-Definition fset_names X := \bigcup_(x <- X) names x.
-
-Lemma fset_renameP : Nominal.axioms fset_rename fset_names.
+Lemma fset_rename1 : RenamingProps.left_id fset_rename.
 Proof.
-rewrite /fset_rename /fset_names; split.
-- by move=> *; rewrite -imfset_comp; apply/eq_imfset/renameA.
-- move=> n n' X Pn Pn'; rewrite -[in RHS](imfset_id X).
-  apply: eq_in_imfset=> x x_in; apply: renameJ.
-  apply/fdisjointP=> n'' /(fsubsetP (fsubset_supp_fperm2 n n')).
-  have sub: fsubset (names x) (fset_names X).
-    case/seq_tnthP: x_in=> [/= i ->]; rewrite /fset_names big_tnth.
-    by apply/(@bigcup_sup _ _ _ _ _ (fun x => names _)).
-  by case/fset2P=> ->; [move: Pn|move: Pn']; apply: contra; [move: n|move: n'];
-  apply/fsubsetP.
-- move=> n n' X; rewrite big_tnth => /bigcup_finP [i _ Pi] e.
-  have {i Pi} [x x_in Pn] : exists2 x, x \in X & n \in names x.
-    by eexists; eauto; apply: mem_tnth.
-  move: x_in Pn; rewrite -{1}e => /imfsetP [y Py ->]; rewrite names_rename.
-  rewrite (mem_imfset_can _ _ (fpermK _) (fpermKV _)) fperm2V fperm2L.
-  case/seq_tnthP: Py=> [{}y ->]; move: {e} n'; apply/fsubsetP.
-  by apply/(@bigcup_sup _ _ _ _ _ (fun x => names _)).
+rewrite /fset_rename => X.
+rewrite -[RHS]imfset_id; apply/eq_imfset/rename1.
 Qed.
 
-Definition fset_nominalMixin := NominalMixin fset_renameP.
-Canonical fset_nominalType :=
-  Eval hnf in NominalType (FSet.fset_type T') fset_nominalMixin.
-Canonical fset_of_nominalType := Eval hnf in [nominalType of {fset T'}].
+Lemma fset_renameA : RenamingProps.associative fset_rename.
+Proof.
+rewrite /fset_rename.
+by move=> ???; rewrite -imfset_comp /=; apply/eq_imfset/renameA.
+Qed.
+
+#[hnf]
+HB.instance Definition _ :=
+  hasRenaming.Build (FSet.fset_type T) fset_rename1 fset_renameA.
+#[hnf]
+HB.instance Definition _ :=
+  Renaming.copy {fset T} (FSet.fset_type T).
 
 Lemma renamefsE s X : rename s X = rename s @: X.
 Proof. by []. Qed.
+
+Lemma eq_fsetR s X Y :
+  (forall x, (x \in X) = (rename s x \in Y)) ->
+  rename s X = Y.
+Proof.
+move=> e; apply/eq_fset=> x.
+by rewrite (mem_imfset_can _ _ (renameK s) (renameKV s)) e renameKV.
+Qed.
+
+Global Instance fset0_eqvar : Equivariant (@fset0 T).
+Proof. move=> s _; exact: imfset0. Qed.
+
+Global Instance fset1_eqvar : Equivariant (@fset1 T).
+Proof. by apply/eqvarIf => s x; rewrite -imfset1. Qed.
+
+Global Instance fsetU_eqvar : Equivariant (@fsetU T).
+Proof. by apply/eqvarIf2=> s X Y; rewrite -imfsetU. Qed.
+
+Global Instance fsetI_eqvar : Equivariant (@fsetI T).
+Proof.
+apply/eqvarIf2=> s X Y; rewrite -imfsetI // => ????; exact: rename_inj.
+Qed.
+
+Global Instance fsetD_eqvar : Equivariant (@fsetD T).
+Proof.
+apply/eqvarIf2=> s X Y; apply/eq_fset=> x.
+by rewrite !(mem_imfset_can _ _ (renameK s) (renameKV s), in_fsetD).
+Qed.
+
+Global Instance fsubset_eqvar : Equivariant (@fsubset T).
+Proof.
+apply/eqvarIf2 => s X Y.
+apply/idP/idP; first exact: imfsetS.
+rewrite -{2}(renameK s X) -{2}(renameK s Y); exact: imfsetS.
+Qed.
+
+Global Instance mem_fset_eqvar : Equivariant (@mem _ (fset_predType T)).
+Proof.
+apply/eqvarIf=> /= s X; apply/memER => /= x.
+rewrite renamefsE mem_imfset_inj //; exact: @rename_inj.
+Qed.
+
+End FSetRenamingType.
+
+Global Instance imfset_eqvar {T S : decNominalType} :
+  Equivariant (@imfset T S).
+Proof.
+apply/eqvarIf2 => /= s f X.
+rewrite !renamefsE -!imfset_comp; apply: eq_imfset => x.
+by rewrite /= rename_funE.
+Qed.
+
+(* TODO: Find a better name/move? *)
+Lemma minsupp_eqv (T : renamingType) (ns : T -> {fset name}) x :
+  Equivariant ns ->
+  finsupp x (ns x) ->
+  minsupp x (ns x).
+Proof.
+move=> eqv_ns fs_x; apply: finsupp_lb2_minsupp => //.
+move=> n1 n2 n1_x <-; set s : {fperm name} := fperm2 n1 n2.
+have <- : rename s (ns x) = ns (rename s x) by solve_rename_eq.
+by rewrite -[x in x \in _](fperm2L n1 n2); apply/imfsetP; exists n1.
+Qed.
+
+(* FIXME: Add FSetNominalType *)
+
+Section FSetDecNominalType.
+Variable T : decNominalType.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Implicit Type (X : {fset T}) (x y : T).
+
+Definition fset_names X := \bigcup_(x <- X) names x.
+
+#[local]
+Instance fset_names_eqvar : Equivariant fset_names.
+Proof.
+rewrite /fset_names; apply/eqvarIf=> /= s X.
+apply/eq_fset=> /= n; apply/(sameP idP)/(iffP idP).
+- case/bigcupP=> /= _ /imfsetP [x x_X ->] _.
+  rewrite names_rename; case/imfsetP=> /= {}n n_x ->.
+  by apply/imfsetP; exists n => //; apply/bigcupP; exists x.
+- case/imfsetP=> /= {}n /bigcupP [x x_X _ n_x]  ->.
+  apply/bigcupP; exists (rename s x) => //; first by apply/imfsetP; eauto.
+  by rewrite names_rename; apply/imfsetP; exists n.
+Qed.
+
+Lemma fset_names_minsupp X : minsupp X (fset_names X).
+Proof.
+apply: minsupp_eqv; last first.
+move=> /= s s_X; rewrite -[in RHS](imfset_id X).
+apply/eq_in_imfset=> x x_in.
+suff s_x: supp s :#: names x by rewrite finsupp_names.
+move: s_X; rewrite ![supp s :#: _]fdisjointC; apply: fdisjoint_trans.
+exact: bigcup_sup.
+Qed.
+
+#[hnf]
+HB.instance Definition _ :=
+  Renaming_isDecNominal.Build (FSet.fset_type T) fset_names_minsupp.
+
+#[hnf]
+HB.instance Definition _ := DecNominal.copy {fset T} (FSet.fset_type T).
 
 Lemma namesfsE X : names X = \bigcup_(x <- X) names x.
 Proof. by []. Qed.
@@ -1496,46 +1638,10 @@ Lemma namesfs_subset X Y :
   fsubset (names X) (names Y).
 Proof. by move=> /eqP <-; rewrite namesfsU /fsubset fsetUA fsetUid. Qed.
 
-Global Instance fset0_eqvar : {eqvar (@fset0 T')}.
-Proof. move=> s; exact: imfset0. Qed.
-
 Lemma namesfs0 : names fset0 = fset0.
 Proof. by rewrite namesfsE big_nil. Qed.
 
-Global Instance fset1_eqvar : {eqvar (@fset1 T')}.
-Proof. move=> s x _ <-; exact: imfset1. Qed.
-
-Global Instance fsetU_eqvar : {eqvar (@fsetU T')}.
-Proof. move=> s X _ <- Y _ <-; exact: imfsetU. Qed.
-
-Global Instance fsetI_eqvar : {eqvar (@fsetI T')}.
-Proof. move=> s X _ <- Y _ <-; apply: imfsetI=> ????; exact: rename_inj. Qed.
-
-Global Instance fsetD_eqvar : {eqvar (@fsetD T')}.
-Proof.
-move=> s X _ <- Y _ <-; apply/eq_fset=> x.
-by rewrite !(mem_imfset_can _ _ (renameK s) (renameKV s), in_fsetD).
-Qed.
-
-Global Instance fdisjoint_eqvar : {eqvar (@fdisjoint T')}.
-Proof.
-by move=> ???????; rewrite /fdisjoint; finsupp.
-Qed.
-
-Global Instance fsubset_eqvar : {eqvar (@fsubset T')}.
-Proof.
-move=> s X _ <- Y _ <-.
-apply/idP/idP; first exact: imfsetS.
-rewrite -{2}(renameK s X) -{2}(renameK s Y); exact: imfsetS.
-Qed.
-
-Global Instance mem_fset_eqvar : {eqvar @mem _ (fset_predType T')}.
-Proof.
-move=> s X _ <- x _ <-; rewrite renamefsE mem_imfset_inj //.
-exact: rename_inj.
-Qed.
-
-Lemma names_fset (xs : seq T') : names (fset xs) = names xs.
+Lemma names_fset (xs : seq T) : names (fset xs) = names xs.
 Proof.
 apply/eqP; rewrite eqEfsubset; apply/andP; split; apply/fsubsetP.
   move=> n /namesfsP [x]; rewrite in_fset => x_xs n_x.
@@ -1544,7 +1650,13 @@ move=> n /namessP [x x_xs n_x].
 by apply/namesfsP; exists x; rewrite ?in_fset.
 Qed.
 
-End SetNominalType.
+(* FIXME: This should really go in the previous section, but right now we cannot
+   state that eq_op is equivariant on {fset T} before declaring a
+   decNominalType instance for {fset T}. *)
+Global Instance fdisjoint_eqvar : Equivariant (@fdisjoint T).
+Proof. rewrite /fdisjoint; solve_equivariant. Qed.
+
+End FSetDecNominalType.
 
 Lemma namesfsnE (A : {fset name}) : names A = A.
 Proof.
@@ -1553,200 +1665,182 @@ apply/eq_fset=> n; apply/namesfsP=> /=; have [inA|ninA] := boolP (n \in A).
 by case=> [n' inA /namesnP nn']; move: ninA; rewrite nn' inA.
 Qed.
 
-Global Instance names_eqvar : {eqvar (@names T)}.
-Proof. by move=> s x _ <-; rewrite names_rename. Qed.
+Global Instance names_eqvar (T : decNominalType) : Equivariant (@names T).
+Proof. by apply/eqvarIf => s x; rewrite names_rename. Qed.
 
-Global Instance nomRJ (f : T -> S) (s : {fperm name}) :
-  nomR s f (rename s \o f \o rename s^-1).
-Proof. by move=> x _ <- /=; rewrite renameK. Qed.
+Section FSetTrivialNominalType.
 
-Global Instance finsuppJ A (f1 f2 : T -> S) (s : {fperm name}) :
-  {finsupp A f1} ->
-  nomR s f1 f2 ->
-  {finsupp (rename s A) f2} | 12.
-Proof.
-move=> fs_f1 f1f2 s' dis x _ <- /=; rewrite /nomR /= /nominalType_nominalRel.
-have dis' : finsupp_perm A (s^-1 * s' * s).
-  rewrite -{2}(fperm_invK s) /finsupp_perm suppJ.
-  apply/eqP; rewrite -(imfsetK (fpermK s) A) -imfsetI; last first.
-    by move=> ?? _ _; apply: fperm_inj.
-  by move/eqP: dis=> ->; rewrite imfset0.
-rewrite -{1}[x](renameKV s) -(f1f2 (rename s^-1 x) _ erefl).
-rewrite -[LHS](renameKV s) 2![rename _ (rename _ (f1 _))]renameA.
-rewrite fperm_mulA fs_f1 f1f2 !renameA 2!fperm_mulA fperm_mulsK.
-by rewrite fperm_mulsV fperm_mul1s.
-Qed.
+Variable T : trivialNominalType.
 
-Section SetTrivialNominalType.
-
-Variable T' : trivialNominalType.
-
-Let trivial_rename s (xs : {fset T'}) : rename s xs = xs.
+Let trivial_rename s (xs : {fset T}) : rename s xs = xs.
 Proof.
 by rewrite -[RHS]imfset_id renamefsE; apply/eq_imfset=> x; rewrite renameT.
 Qed.
 
-Canonical fset_trivialNominalType :=
-  Eval hnf in TrivialNominalType (FSet.fset_type T')
-                                 (TrivialNominalMixin trivial_rename).
-Canonical fset_of_trivialNominalType :=
-  Eval hnf in [trivialNominalType of {fset T'}].
+#[hnf]
+HB.instance Definition _ :=
+  Renaming_isTrivial.Build (FSet.fset_type T) trivial_rename.
+#[hnf]
+HB.instance Definition _ :=
+  TrivialNominal.copy {fset T} (FSet.fset_type T).
 
-End SetTrivialNominalType.
+End FSetTrivialNominalType.
 
-Section FMapNominalType.
+Section FMapRenamingType.
+
+Variables (T : decNominalType) (S : renamingType).
 
 Implicit Type (m : {fmap T -> S}).
 
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
 Definition fmap_rename s m :=
   mkfmapfp (fun x => rename s (m (rename s^-1 x)))
-              (rename s @: domm m).
+    (rename s (domm m)).
+
+Lemma fmap_renameE s m x : fmap_rename s m x = rename s (m (rename s^-1 x)).
+Proof.
+rewrite mkfmapfpE (mem_imfset_can _ _ (renameK s) (renameKV s)) mem_domm.
+by case: (m _).
+Qed.
+
+Lemma fmap_rename1 : RenamingProps.left_id fmap_rename.
+Proof.
+by move=> m; apply/eq_fmap=> x; rewrite fmap_renameE fperm1V !rename1.
+Qed.
+
+Lemma fmap_renameA : RenamingProps.associative fmap_rename.
+Proof.
+move=> s1 s2 m; apply/eq_fmap=> x.
+by rewrite !fmap_renameE !renameA fperm_inv_mul.
+Qed.
+
+#[hnf]
+HB.instance Definition _ :=
+  hasRenaming.Build (FMap.fmap_type T S)
+                    fmap_rename1 fmap_renameA.
+#[hnf]
+HB.instance Definition _ :=
+  Renaming.copy {fmap T -> S} (FMap.fmap_type T S).
+
+Lemma renamemE s m k : rename s m k = rename s (m (rename s^-1 k)).
+Proof. exact: fmap_renameE. Qed.
+
+Lemma eq_fmapR s m1 m2 :
+  (forall x, rename s (m1 x) = m2 (rename s x)) ->
+  rename s m1 = m2.
+Proof.
+by move=> e; apply/eq_fmap=> x; rewrite renamemE e renameKV.
+Qed.
+
+Global Instance getm_eqvar : Equivariant (@getm T S).
+Proof. by apply/eqvarIf2 => /= s m x; rewrite renamemE renameK. Qed.
+
+Global Instance setm_eqvar : Equivariant (@setm T S).
+Proof.
+apply/eqvarIf3=> /= s m x1 y; apply/eq_fmapR=> /= x2.
+rewrite !setmE; solve_rename_eq.
+Qed.
+
+Global Instance remm_eqvar : Equivariant (@remm T S).
+Proof.
+apply/eqvarIf2=> /= s x1 y; apply/eq_fmapR=> x2.
+rewrite !remmE; solve_rename_eq.
+Qed.
+
+Global Instance filterm_eqvar : Equivariant (@filterm T S).
+Proof.
+apply/eqvarIf2=> /= s f m; apply/eq_fmapR=> x.
+by rewrite !filtermE; solve_rename_eq.
+Qed.
+
+Global Instance unionm_eqvar : Equivariant (@unionm T S).
+Proof.
+apply/eqvarIf2=> /= s m1 m2; apply/eq_fmapR=> x.
+by rewrite !unionmE; solve_rename_eq.
+Qed.
+
+Global Instance emptym_eqvar : Equivariant (@emptym T S).
+Proof. by apply/eqvarI=> s; apply/eq_fmapR. Qed.
+
+Global Instance mkfmap_eqvar : Equivariant (@mkfmap T S).
+Proof.
+apply/eqvarIf=> s kvs; elim: kvs=> /= [|[k v] kvs IH] /=; solve_rename_eq.
+Qed.
+
+Global Instance mkfmapf_eqvar : Equivariant (@mkfmapf T S).
+Proof.
+apply/eqvarIf2=> /= s f X; apply/eq_fmapR=> x.
+rewrite !mkfmapfE; solve_rename_eq.
+Qed.
+
+Global Instance mkfmapfp_eqvar : Equivariant (@mkfmapfp T S).
+Proof.
+apply/eqvarIf2=> /= s f X; apply/eq_fmapR=> x.
+rewrite !mkfmapfpE; solve_rename_eq.
+Qed.
+
+Global Instance domm_eqvar : Equivariant (@domm T S).
+Proof.
+apply/eqvarIf=> /= s m; apply/eq_fsetR=> x.
+rewrite !mem_domm -[LHS](renameT s); solve_rename_eq.
+Qed.
+
+End FMapRenamingType.
+
+Global Instance codomm_eqvar (T S : decNominalType) :
+  Equivariant (@codomm T S).
+Proof.
+apply/eqvarIf=> /= s m; apply/eq_fsetR=> y.
+apply/(sameP idP)/(iffP idP).
+- case/codommP=> x; rewrite renamemE => m_x.
+  apply/codommP; exists (rename s^-1 x)%fperm.
+  by case: (m _) m_x => // y' [/rename_inj ->].
+- case/codommP=> x m_x; apply/codommP; exists (rename s x).
+  by rewrite renamemE renameK m_x.
+Qed.
+
+Section FMapDecNominalType.
+
+Variables (T S : decNominalType).
+
+Implicit Types (m : {fmap T -> S}) (x : T) (y : S).
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
 
 Definition fmap_names m :=
   names (domm m) :|: names (codomm m).
 
-Lemma fmap_renameP : Nominal.axioms fmap_rename fmap_names.
+Local Instance fmap_names_eqvar : Equivariant fmap_names.
+Proof. rewrite /fmap_names; solve_equivariant. Qed.
+
+Lemma fmap_namesP m : minsupp m (fmap_names m).
 Proof.
-have names_dom s m: domm (fmap_rename s m) = rename s @: domm m.
-  apply/eq_fset=> x; rewrite (mem_imfset_can _ _ (renameK _) (renameKV _)).
-  apply/(sameP dommP)/(iffP dommP).
-    move=> [y Py]; exists (rename s y); rewrite mkfmapfpE.
-    by rewrite (mem_imfset_can _ _ (renameK _) (renameKV _)) mem_domm Py /=.
-  case=> [y]; rewrite mkfmapfpE (mem_imfset_can _ _ (renameK _) (renameKV _)).
-  rewrite mem_domm renameoE; case e: (m (rename s^-1 x))=> [y'|] //=.
-  by move=> [e']; exists (rename s^-1 y); rewrite -e' renameK.
-have names_codom s m:   codomm (fmap_rename s m) = rename s @: codomm m.
-  apply/eq_fset=> y; rewrite (mem_imfset_can _ _ (renameK _) (renameKV _)).
-  apply/(sameP codommP)/(iffP codommP).
-    move=> [x Px]; exists (rename s x); rewrite mkfmapfpE.
-    rewrite (mem_imfset_inj _ _ (@rename_inj _ _)) mem_domm Px /= renameK Px.
-    by rewrite renameoE /= renameKV.
-  case=> [x]; rewrite mkfmapfpE (mem_imfset_can _ _ (renameK _) (renameKV _)).
-  rewrite mem_domm renameoE; case e: (m (rename s^-1 x))=> [x'|] //=.
-  by move=> [e']; exists (rename s^-1 x); rewrite -e' renameK.
-split.
-- move=> s1 s2 m; apply/eq_fmap=> x; rewrite /fmap_rename.
-  set m1 := mkfmapfp _ (rename s2 @: domm m).
-  have domm_m1: domm m1 = rename s2 @: domm m.
-    apply/eq_fset=> y; apply/(sameP idP)/(iffP idP).
-      case/imfsetP=> [{} y Py ->]; apply/dommP.
-      case/dommP: (Py)=> [v m_y].
-      exists (rename s2 v); rewrite /m1 mkfmapfpE (mem_imfset (rename s2) Py).
-      by rewrite renameK m_y.
-    by move/dommP=> [v]; rewrite mkfmapfpE; case: ifP.
-  rewrite domm_m1 -imfset_comp (eq_imfset (renameA _ _)).
-  congr getm; apply/eq_mkfmapfp=> y; rewrite mkfmapfpE.
-  rewrite (mem_imfset_can _ _ (renameK s2) (renameKV s2)) renameA.
-  rewrite -fperm_inv_mul mem_domm; case e: (m (rename _ y)) => [z|] //=.
-  by rewrite renameA.
-- move=> n n' m; rewrite /fmap_names 2!in_fsetU 2!negb_or.
-  case/andP=> [/namesfsPn hn1 /namesfsPn hn2].
-  case/andP=> [/namesfsPn hn1' /namesfsPn hn2'].
-  apply/eq_fmap=> x; rewrite mkfmapfpE.
-  rewrite (mem_imfset_can _ _ (renameK _) (renameKV _)) fperm2V mem_domm.
-  case e: (m x)=> [y|].
-    have x_def: x \in domm m by rewrite mem_domm e.
-    rewrite namesNNE; eauto; rewrite e /= renameoE /=.
-    have y_def: y \in domm (invm m) by apply/codommP; eauto.
-    by rewrite namesNNE; eauto.
-  case e': (m _)=> [y|] //=.
-  have x_def: rename (fperm2 n n') x \in domm m by rewrite mem_domm e'.
-  rewrite -(renameK (fperm2 n n') x) fperm2V namesNNE in e; eauto.
-  by rewrite e in e'.
-- move=> n n' m Pn e.
-  rewrite -{}e (_ : fmap_names _ = rename (fperm2 n n') (fmap_names m)).
-    rewrite -{1}(fperm2L n n') -renamenE renamefsE.
-    by rewrite (mem_imfset_inj _ _ (@rename_inj _ _)).
-  rewrite /fmap_names renamefsE imfsetU names_dom names_rename.
-  by rewrite names_codom names_rename.
+apply/minsupp_eqv=> s; rewrite fdisjointUr; case/andP=> s_dom s_codom.
+have mem_dommR x : (x \in domm m) = (rename s x \in domm m).
+  rewrite -[in RHS](finsupp_names s_dom) -[LHS](renameT s).
+  solve_rename_eq.
+have mem_codommR y : (y \in codomm m) = (rename s y \in codomm m).
+  rewrite -[in RHS](finsupp_names s_codom) -[LHS](renameT s).
+  solve_rename_eq.
+apply/eq_fmapR=> x; case eqv: (m x) => [y|] /=; last first.
+  by symmetry; apply/dommPn; rewrite -mem_dommR mem_domm eqv.
+have -> : rename s x = x.
+  apply: finsupp_names; move: s_dom; rewrite ![supp s :#: _]fdisjointC.
+  by apply: fdisjoint_trans; apply: bigcup_sup; rewrite // mem_domm eqv.
+rewrite eqv; suff ey: rename s y = y by rewrite -[in RHS]ey.
+apply: finsupp_names; move: s_codom; rewrite ![supp s :#: _]fdisjointC.
+by apply: fdisjoint_trans; apply: bigcup_sup => //; apply/codommP; exists x.
 Qed.
 
-Definition fmap_nominalMixin := NominalMixin fmap_renameP.
-Canonical fmap_nominalType :=
-  Eval hnf in NominalType (FMap.fmap_type T S) fmap_nominalMixin.
-Canonical fmap_of_nominalType :=
-  Eval hnf in [nominalType of {fmap T -> S}].
-
-Lemma namesmE m : names m = names (domm m) :|: names (codomm m).
-Proof. by []. Qed.
-
-Lemma renamemE s m k : rename s m k = rename s (m (rename s^-1 k)).
-Proof.
-rewrite {1}/rename /= /fmap_rename mkfmapfpE.
-rewrite (mem_imfset_can _ _ (renameK s) (renameKV s)) mem_domm.
-by case: (m (rename _ _)).
-Qed.
-
-Global Instance getm_eqvar : {eqvar @getm T S}.
-Proof. by move=> s m _ <- k _ <-; rewrite renamemE renameK. Qed.
-
-Lemma getm_nomR s m1 m2 : nomR s (getm m1) (getm m2) -> nomR s m1 m2.
-Proof.
-move=> m1m2; apply/eq_fmap=> k.
-rewrite -[k](renameKV s); move: (rename s^-1 k) => {} k.
-move/(_ k (rename s k) erefl): m1m2 => <-.
-by symmetry; apply: getm_eqvar.
-Qed.
-
-Global Instance setm_eqvar : {eqvar (@setm T S)}.
-Proof.
-move=> ? ??? ??? ???.
-by eapply getm_nomR=> ???; rewrite !setmE; finsupp.
-Qed.
-
-Global Instance remm_eqvar : {eqvar (@remm T S)}.
-Proof.
-move=> ? ??? ???.
-by eapply getm_nomR=> ???; rewrite !remmE; finsupp.
-Qed.
-
-Global Instance filterm_eqvar : {eqvar (@filterm T S)}.
-Proof.
-move=> ? ??? ???.
-by eapply getm_nomR=> ???; rewrite !filtermE; finsupp.
-Qed.
-
-Global Instance unionm_eqvar : {eqvar (@unionm T S)}.
-Proof.
-move=> ? ??? ???.
-by eapply getm_nomR=> ???; rewrite !unionmE; finsupp.
-Qed.
-
-Lemma namesm_empty : names emptym = fset0.
-Proof.
-by rewrite namesmE domm0 codomm0 !namesfsE !big_nil fsetUid.
-Qed.
-
-Global Instance emptym_eqvar : {eqvar (@emptym T S)}.
-Proof. by apply/names0P/eqP/namesm_empty. Qed.
-
-Global Instance mkfmap_eqvar : {eqvar (@mkfmap T S)}.
-Proof.
-by move=> s kvs _ <-; elim: kvs=> [|[k v] kvs IH] /=; finsupp.
-Qed.
-
-Global Instance mkfmapf_eqvar : {eqvar (@mkfmapf T S)}.
-Proof.
-by move=> s f g fg ks1 ks2 ks12; rewrite /mkfmapf; finsupp.
-Qed.
-
-Global Instance mkfmapfp_eqvar : {eqvar (@mkfmapfp T S)}.
-Proof.
-by move=> ? ??? ???; rewrite /mkfmapfp; finsupp.
-Qed.
-
-Global Instance domm_eqvar : {eqvar (@domm T S)}.
-Proof.
-move=> s m _ <-.
-apply/esym/eq_fset=> k; apply/(sameP idP)/(iffP idP).
-  rewrite renamefsE=> /imfsetP [{} k Pk ->].
-  move/dommP: Pk=> [v Pv]; apply/dommP; exists (rename s v).
-  by rewrite renamemE renameK Pv.
-move=> /dommP [v]; rewrite renamemE renamefsE=> Pv.
-apply/imfsetP; exists (rename s^-1 k); last by rewrite renameKV.
-apply/dommP; exists (rename s^-1 v).
-by move: Pv; case: (m _)=> // v' [<-]; rewrite renameK.
-Qed.
+#[hnf]
+HB.instance Definition _ :=
+  Renaming_isDecNominal.Build (FMap.fmap_type T S) fmap_namesP.
+#[hnf]
+HB.instance Definition _ :=
+  DecNominal.copy {fmap T -> S} (FMap.fmap_type T S).
 
 CoInductive fmap_names_spec n m : Prop :=
 | PMFreeNamesKey k v of m k = Some v & n \in names k
@@ -1772,6 +1866,12 @@ right; rewrite namesfsE big_tnth; apply/bigcupP.
 by rewrite {}i_in in n_in; eexists; eauto.
 Qed.
 
+Lemma names_unionm_sub m1 m2 :
+  names (unionm m1 m2) :<=: names m1 :|: names m2.
+Proof.
+apply/names_fsubsetP; apply: app_finsupp2_eqv; exact: finsupp_names.
+Qed.
+
 Lemma namesm_unionl m1 m2 : fsubset (names m1) (names (unionm m1 m2)).
 Proof.
 apply/fsubsetP=> n; case/namesmP=> [k v|k v] get_k Pn;
@@ -1781,30 +1881,15 @@ by eapply PMFreeNamesVal; eauto.
 Qed.
 
 Lemma namesm_union_disjoint m1 m2 :
-  fdisjoint (domm m1) (domm m2) ->
+  domm m1 :#: domm m2 ->
   names (unionm m1 m2) = names m1 :|: names m2.
 Proof.
-move=> /fdisjointP dis; apply/eqP; rewrite eqEfsubset.
-apply/andP; split; first by eapply nom_finsuppP; finsupp.
-apply/fsubsetP=> n /fsetUP []; case/namesmP=> [k v|k v] get_k Pn.
-- apply/namesmP; eapply PMFreeNamesKey; eauto.
-  by rewrite unionmE get_k.
-- have {} get_k: unionm m1 m2 k = Some v by rewrite unionmE get_k.
-  by apply/namesmP; eapply PMFreeNamesVal; eauto.
-- case get_k': (m1 k) => [v'|] //=.
-    have: k \in domm m1 by rewrite mem_domm get_k'.
-    by move=> /dis; rewrite mem_domm get_k.
-  have {} get_k: unionm m1 m2 k = Some v by rewrite unionmE get_k'.
-  by apply/namesmP; eapply PMFreeNamesKey; eauto.
-case get_k': (m1 k) => [v'|] //=.
-  have: k \in domm m1 by rewrite mem_domm get_k'.
-  by move=> /dis; rewrite mem_domm get_k.
-have {} get_k: unionm m1 m2 k = Some v by rewrite unionmE get_k'.
-by apply/namesmP; eapply PMFreeNamesVal; eauto.
+move=> dis; apply/eqP; rewrite eqEfsubset fsubUset.
+rewrite [in names m2 :<=: _]unionmC // !namesm_unionl !andbT.
+by rewrite names_unionm_sub.
 Qed.
 
-Lemma namesm_filter p m :
-  fsubset (names (filterm p m)) (names m).
+Lemma namesm_filter p m : names (filterm p m) :<=: names m.
 Proof.
 apply/fsubsetP=> n; case/namesmP=> [k v|k v];
 rewrite filtermE; case get_k: (m k)=> [v'|] //=;
@@ -1828,45 +1913,29 @@ apply: (@PMFreeNamesVal n _ k (f k))=> //.
 by rewrite mkfmapfE in_ks.
 Qed.
 
-End FMapNominalType.
-
-End Instances.
+End FMapDecNominalType.
 
 Section MoreFmap.
 
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
-Implicit Types T S R : nominalType.
+Implicit Types T S R : decNominalType.
 
-Global Instance fmap_of_seq_eqvar T : {eqvar (@fmap_of_seq T)}.
+Global Instance fmap_of_seq_eqvar T : Equivariant (@fmap_of_seq T).
 Proof.
-by move=> ????; eapply getm_nomR=> ???; rewrite !fmap_of_seqE; finsupp.
+apply/eqvarIf=> /= s xs; apply/eq_fmapR => /= n.
+rewrite !fmap_of_seqE; by solve_rename_eq.
 Qed.
 
-Global Instance uncurrym_eqvar T S R : {eqvar (@uncurrym T S R)}.
+Global Instance uncurrym_eqvar T S R : Equivariant (@uncurrym T S R).
 Proof.
-by move=> s ???; eapply getm_nomR=> ???; rewrite !uncurrymE; finsupp.
+apply/eqvarIf=> /= s m; apply/eq_fmapR=> /= p.
+by rewrite !uncurrymE; solve_rename_eq.
 Qed.
 
-Global Instance currym_eqvar T S R : {eqvar (@currym T S R)}.
-Proof.
-move=> s m _ <-.
-apply/eq_fmap=> x.
-move: (erefl (x \in domm (currym (rename s m)))).
-rewrite {1}domm_curry -domm_eqvar.
-rewrite (_ : (x \in @fst _ _ @: rename s (domm m)) =
-             (rename s^-1 x \in @fst _ _ @: (domm m))).
-  rewrite -domm_curry !mem_domm renamemE.
-  case get_x: (currym m _)=> [n|];
-  case get_x': (currym _ _)=> [n'|] //= _.
-  congr Some; apply/eq_fmap=> y; rewrite renamemE.
-  move: (currymE (rename s m) x y).
-  rewrite get_x' /= renamemE pair_eqvar /= => <-.
-  by rewrite currymE /= get_x /=.
-rewrite -(mem_imfset_can _ _ (renameK s) (renameKV s)).
-by rewrite !renamefsE -2!imfset_comp //.
-Qed.
+Global Instance currym_eqvar T S R : Equivariant (@currym T S R).
+Proof. rewrite /currym; solve_equivariant. Qed.
 
 End MoreFmap.
 
