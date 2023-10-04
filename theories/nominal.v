@@ -2050,6 +2050,80 @@ Qed.
 
 End FMapDecNominalOrdType.
 
+Lemma const_fun_finsuppE {T : renamingType} (x : T) N :
+  finsupp (fun _ : unit => x) N ->
+  finsupp x N.
+Proof.
+move=> fs s dis; move/(_ s dis) in fs.
+by rewrite -[x]/((fun=> x) tt) -rename_funE fs.
+Qed.
+
+Lemma const_fun_finsuppI {T S : renamingType} (x : S) N :
+  finsupp x N ->
+  finsupp (fun _ : T => x) N.
+Proof.
+by move=> fs s dis; apply/funER => _; rewrite fs.
+Qed.
+
+Lemma curry_finsupp {T S R : renamingType} (f : T -> S -> R) N :
+  finsupp (fun p => f p.1 p.2) N ->
+  finsupp f N.
+Proof.
+move=> fs s dis; apply/funER=> x; apply/funER=> y.
+by rewrite -[f x y]/((fun p => f p.1 p.2) (x, y)) -rename_funE fs.
+Qed.
+
+Lemma app_finsupp' {T S R : renamingType} (f : T -> S -> R) (g : T -> S) N :
+  finsupp (fun x => f x) N ->
+  finsupp g N ->
+  finsupp (fun x => f x (g x)) N.
+Proof.
+move=> fs_f fs_g s dis; apply/funER=> x.
+by rewrite -!rename_funE fs_f // fs_g //.
+Qed.
+
+Lemma id_finsupp {T : renamingType} N : finsupp (fun x : T => x) N.
+Proof. by move=> s _; apply/funER. Qed.
+
+Lemma eqvar_finsupp {T S : renamingType} (x : S) N :
+  Equivariant x ->
+  finsupp (fun _ : T => x) N.
+Proof.
+move=> eqv_x; apply: const_fun_finsuppI.
+by apply: finsuppS eqv_x; rewrite fsub0set.
+Qed.
+
+Ltac ensure_fun :=
+  lazymatch goal with
+  | [ |- finsupp (fun _ : _ => _) _ ] => idtac
+  | [ |- finsupp _ _ ] => apply: const_fun_finsuppE
+  end.
+
+Ltac solve_finsupp' :=
+  ensure_fun;
+  repeat (simpl; lazymatch goal with
+  | [ H : finsupp ?x ?N |- finsupp (fun _ => ?x) ?N ] =>
+      exact (const_fun_finsuppI H)
+  | [ |- finsupp (fun x => x) ?N ] => apply id_finsupp
+  | [ |- finsupp (fun x y => _) ?N ] => apply curry_finsupp
+  | [ |- finsupp (fun _ : ?T => ?X) ?N ] => apply (eqvar_finsupp _)
+  | [ |- finsupp (fun x : ?T => ?F ?X) ?N ] =>
+    let F := constr:(fun x : T => F) in
+    let X := constr:(fun x : T => X) in
+    apply (@app_finsupp' _ _ _ F X N)
+  end).
+
+Ltac solve_equivariant' :=
+  match goal with
+  | [ |- Equivariant ?x ] => rewrite /Equivariant; solve_finsupp'
+  end.
+
+Global Instance app_eqvar {T S : renamingType} (f : T -> S) (x : T) :
+  Equivariant f ->
+  Equivariant x ->
+  Equivariant (f x).
+Proof. apply: app_finsupp_eqv. Qed.
+
 Section MoreFmap.
 
 Local Open Scope fset_scope.
@@ -2070,7 +2144,7 @@ by rewrite !uncurrymE; solve_rename_eq.
 Qed.
 
 Global Instance currym_eqvar T S R : Equivariant (@currym T S R).
-Proof. rewrite /currym; solve_equivariant. Qed.
+Proof. rewrite /currym; solve_equivariant'. Qed.
 
 End MoreFmap.
 
