@@ -2,3 +2,5 @@
 -R theories nominal
 
 theories/nominal.v
+theories/axioms.v
+theories/name.v
