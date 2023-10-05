@@ -191,12 +191,6 @@ Proof. apply/eqP/names0P=> s; exact: renameT. Qed.
 Class HasFinSupp (T : renamingType) (x : T) :=
   has_finsuppP : exists N, finsupp x N.
 
-#[global]
-Instance eq_op_eqvar (T : renamingOrdType) : Equivariant (@eq_op T).
-Proof.
-apply/eqvarIf2 => /= s x y; rewrite inj_eq //; exact: @rename_inj.
-Qed.
-
 Section FSFun.
 
 Local Open Scope fset_scope.

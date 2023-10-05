@@ -11,6 +11,7 @@ From deriving Require Import deriving.
 From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
+From nominal.instances Require Import trivial.
 From nominal.support Require Import basic.
 
 Set Implicit Arguments.
@@ -77,4 +78,10 @@ Lemma eqvarIf3 (T S R U : renamingType) (f : T -> S -> R -> U) :
   Equivariant f.
 Proof.
 move=> e; apply/eqvarI=> s; do 3![apply/funER=> ?]; exact: e.
+Qed.
+
+#[global]
+Instance eq_op_eqvar (T : renamingOrdType) : Equivariant (@eq_op T).
+Proof.
+apply/eqvarIf2 => /= s x y; rewrite inj_eq //; exact: @rename_inj.
 Qed.
