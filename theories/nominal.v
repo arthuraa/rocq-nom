@@ -145,18 +145,6 @@ Qed.
 
 End Support.
 
-Class Equivariant (T : renamingType) (x : T) :=
-  equivariantP : finsupp x fset0.
-
-Lemma eqvarI (T : renamingType) (x : T) :
-  (forall s, rename s x = x) ->
-  Equivariant x.
-Proof. move=> e s _; exact: e. Qed.
-
-Lemma rename0 (T : renamingType) (x : T) s :
-  Equivariant x -> rename s x = x.
-Proof. by apply; rewrite fdisjoints0. Qed.
-
 Section RenameFunction.
 
 Variables T S : renamingType.

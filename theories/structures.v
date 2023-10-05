@@ -179,6 +179,17 @@ Proof. by move=> x; rewrite renameA fperm_mulsV rename1. Qed.
 Lemma rename_inj s : injective (@rename T s).
 Proof. exact: (can_inj (renameK s)). Qed.
 
+Class Equivariant x :=
+  equivariantP : finsupp x fset0.
+
+Lemma eqvarI x :
+  (forall s, rename s x = x) ->
+  Equivariant x.
+Proof. move=> e s _; exact: e. Qed.
+
+Lemma rename0 s x : Equivariant x -> rename s x = x.
+Proof. by apply; rewrite fdisjoints0. Qed.
+
 End RenamingTheory.
 
 Prenex Implicits renameA rename1 renameK renameKV rename_inj.
