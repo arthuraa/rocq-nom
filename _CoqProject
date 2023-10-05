@@ -5,3 +5,4 @@ theories/nominal.v
 theories/axioms.v
 theories/name.v
 theories/structures.v
+theories/instances/trivial.v

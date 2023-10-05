@@ -358,13 +358,6 @@ Proof. rewrite in_fset1; exact/eqP. Qed.
 
 End NameNominal.
 
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build unit.
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build bool.
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build nat.
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build ascii.
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build string.
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build Prop.
-
 Lemma namesT (T : trivialNominalType) (x : T) : names x = fset0.
 Proof. apply/eqP/names0P=> s; exact: renameT. Qed.
 
