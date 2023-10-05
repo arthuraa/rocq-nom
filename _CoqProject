@@ -8,3 +8,4 @@ theories/structures.v
 theories/instances/trivial.v
 theories/instances/function.v
 theories/instances/name.v
+theories/support/basic.v

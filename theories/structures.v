@@ -28,7 +28,7 @@ Notation ren_associative T :=
   (forall (s1 s2 : {fperm name}) (x : T),
     rename s1 (rename s2 x) = rename (s1 * s2)%fperm x).
 
-Section PreRenamingTheory.
+Section PreRenamingDefs.
 
 Variable T : preRenamingType.
 
@@ -45,32 +45,10 @@ Definition finsupp_lb x N :=
 
 Definition minsupp x N := finsupp x N /\ finsupp_lb x N.
 
-
-Definition finsupp2 x N :=
-  forall n n',
-    n \notin N -> n' \notin N -> rename (fperm2 n n') x = x.
-
-Definition finsupp_lb2 x N :=
-  forall n n', n \in N -> rename (fperm2 n n') x = x -> n' \in N.
-
-Lemma finsupp_lb2_minsupp x N :
-  finsupp x N ->
-  finsupp_lb2 x N ->
-  minsupp x N.
-Proof.
-move=> x_N Nmin; split => // N' x_N'; apply/fsubsetP=> n n_N.
-move: (fresh _) (freshP (N :|: N')) => n'.
-rewrite in_fsetU negb_or; case/andP => n'_N n'_N'.
-have [//|n_N'] := boolP (n \in N').
-rewrite (Nmin _ _ n_N) // x_N' // in n'_N *.
-apply: (fdisjoint_trans (fsubset_supp_fperm2 n n')).
-by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N' n'_N'.
-Qed.
-
 Lemma minsupp0 x : finsupp x fset0 -> minsupp x fset0.
 Proof. by move=> ?; split => // N _; rewrite fsub0set. Qed.
 
-End PreRenamingTheory.
+End PreRenamingDefs.
 
 HB.mixin Record isRenaming T of hasRenaming T := {
   rename1 : ren_left_id T;
@@ -200,17 +178,6 @@ Proof. by move=> x; rewrite renameA fperm_mulsV rename1. Qed.
 
 Lemma rename_inj s : injective (@rename T s).
 Proof. exact: (can_inj (renameK s)). Qed.
-
-Class Equivariant x :=
-  equivariantP : finsupp x fset0.
-
-Lemma eqvarI x :
-  (forall s, rename s x = x) ->
-  Equivariant x.
-Proof. move=> e s _; exact: e. Qed.
-
-Lemma rename0 s x : Equivariant x -> rename s x = x.
-Proof. by apply; rewrite fdisjoints0. Qed.
 
 End RenamingTheory.
 
