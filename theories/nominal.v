@@ -11,6 +11,7 @@ From deriving Require Import deriving.
 From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
+From nominal.support Require Import basic.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -34,23 +35,6 @@ Implicit Types (n : name).
 
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
-
-Lemma finsupp2_finsupp x N : finsupp2 x N -> finsupp x N.
-move=> fs s.
-elim/fperm2_rect: s=> [_|n n' s Pn Pn' IH].
-  by rewrite -(fperm2xx (fresh N)) fs // freshP.
-have [->|neq dis] := altP (n =P n'); first by rewrite fperm2xx fperm_mul1s.
-have n_nin: n \notin N.
-  move/fdisjointP: dis; apply; rewrite mem_supp fpermM /= (suppPn Pn).
-  by rewrite fperm2L eq_sym.
-have n'_nin := (fdisjointP dis _ Pn').
-have {dis} /IH dis: fdisjoint (supp s) N.
-  apply/fdisjointP=> n'' Pn''; move/fdisjointP: dis; apply.
-  rewrite mem_supp fpermM /=; case: fperm2P; last by rewrite -mem_supp.
-    by rewrite -fperm_supp in Pn''; move=> e; rewrite e (negbTE Pn) in Pn''.
-  by move=> _; apply: contra Pn=> /eqP ->.
-by rewrite -renameA dis fs.
-Qed.
 
 End RenamingTheory.
 

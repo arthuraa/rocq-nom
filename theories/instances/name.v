@@ -2,6 +2,7 @@ From HB Require Import structures.
 From mathcomp Require Import all_ssreflect.
 From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import name structures.
+From nominal.support Require Import basic.
 
 Section NameNominal.
 

@@ -11,6 +11,7 @@ From deriving Require Import deriving.
 From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
+From nominal.support Require Import basic.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
