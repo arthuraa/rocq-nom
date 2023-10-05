@@ -15,6 +15,7 @@ theories/instances/sum.v
 theories/instances/fsfun.v
 theories/instances/option.v
 theories/instances/fset.v
+theories/instances/fmap.v
 theories/support/basic.v
 theories/support/function.v
 theories/support/solver.v
