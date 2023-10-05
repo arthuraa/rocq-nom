@@ -74,18 +74,7 @@ have {dis} /IH dis: fdisjoint (supp s) N.
 by rewrite -renameA dis fs.
 Qed.
 
-Lemma renameK s : cancel (@rename T s) (@rename T s^-1).
-Proof. by move=> x; rewrite renameA fperm_mulVs rename1. Qed.
-
-Lemma renameKV s : cancel (@rename T s^-1) (rename s).
-Proof. by move=> x; rewrite renameA fperm_mulsV rename1. Qed.
-
-Lemma rename_inj s : injective (@rename T s).
-Proof. exact: (can_inj (renameK s)). Qed.
-
 End RenamingTheory.
-
-Prenex Implicits renameA rename1 renameK renameKV rename_inj.
 
 Section Support.
 

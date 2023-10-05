@@ -160,3 +160,25 @@ HB.instance Definition _ :=
   DecNominal_isTrivial.Build T (fun _ _ => erefl).
 
 HB.end.
+
+Section RenamingTheory.
+
+Variable T : renamingType.
+Implicit Types (x y z : T) (s : {fperm name}) (N : {fset name}).
+Implicit Types (n : name).
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Lemma renameK s : cancel (@rename T s) (@rename T s^-1).
+Proof. by move=> x; rewrite renameA fperm_mulVs rename1. Qed.
+
+Lemma renameKV s : cancel (@rename T s^-1) (rename s).
+Proof. by move=> x; rewrite renameA fperm_mulsV rename1. Qed.
+
+Lemma rename_inj s : injective (@rename T s).
+Proof. exact: (can_inj (renameK s)). Qed.
+
+End RenamingTheory.
+
+Prenex Implicits renameA rename1 renameK renameKV rename_inj.
