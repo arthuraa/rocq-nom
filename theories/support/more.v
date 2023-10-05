@@ -28,24 +28,3 @@ Global Instance iter_eqvar (T : renamingType) : Equivariant (@iter T).
 Proof.
 apply/eqvarIf3=> /= s k f x; elim: k=> [|k IH] //=; solve_rename_eq.
 Qed.
-
-HB.factory Record CanIsNominal S of Renaming S := {
-  T : nominalType;
-  f : T -> S;
-  g : S -> T;
-  eqv_f : Equivariant f;
-  gK : cancel g f;
-}.
-
-HB.builders Context S & CanIsNominal S.
-
-Lemma cancel_nominalP (x : S) : exists N, finsupp x N.
-Proof.
-have [N NP] := nominalP (g x); exists N; rewrite -[x]gK.
-apply: app_finsupp_eqv => //; exact: eqv_f.
-Qed.
-
-HB.instance Definition _ :=
-  Renaming_isNominal.Build S cancel_nominalP.
-
-HB.end.

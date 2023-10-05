@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial name function mem prod option.
-From nominal.instances Require Import seq fset.
+From nominal.instances Require Import seq cancel fset.
 From nominal.support Require Import basic function more solver.
 
 Set Implicit Arguments.
