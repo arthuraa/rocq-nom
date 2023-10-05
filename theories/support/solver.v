@@ -141,7 +141,7 @@ with simpl_rename_eq_match strict :=
 
 with simpl_rename_eq_eqvar strict :=
   lazymatch goal with
-  | [ |- rename ?s ?x = ?x :> ?T ] => apply (@rename0 _ x s _)
+  | [ |- rename ?s ?x = ?x :> ?T ] => apply (@rename0 _ s x _)
   end
 
 with simpl_rename_eq strict :=

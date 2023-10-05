@@ -13,6 +13,7 @@ theories/instances/mem.v
 theories/instances/seq.v
 theories/instances/sum.v
 theories/instances/fsfun.v
+theories/instances/option.v
 theories/support/basic.v
 theories/support/function.v
 theories/support/solver.v

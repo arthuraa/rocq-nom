@@ -11,7 +11,7 @@ From deriving Require Import deriving.
 From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
-From nominal.instances Require Import trivial function prod mem.
+From nominal.instances Require Import trivial function prod mem option.
 From nominal.support Require Import basic function solver more.
 
 Set Implicit Arguments.
@@ -177,4 +177,9 @@ Global Instance map_eqvar (T S : renamingType) : Equivariant (@map T S).
 Proof.
 apply/eqvarIf2=> s f xs; rewrite renamesE -map_comp.
 by elim: xs => [|x xs IH] //=; rewrite rename_funE IH.
+Qed.
+
+Global Instance pmap_eqvar (T S : renamingType) : Equivariant (@pmap T S).
+Proof.
+apply/eqvarIf2 => /= s f; elim=> [|x xs IH] //=; solve_rename_eq.
 Qed.
