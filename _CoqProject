@@ -11,6 +11,7 @@ theories/instances/prod.v
 theories/instances/name.v
 theories/instances/mem.v
 theories/instances/seq.v
+theories/instances/sum.v
 theories/support/basic.v
 theories/support/function.v
 theories/support/solver.v
