@@ -1,0 +1,81 @@
+From Coq Require Import Ascii String.
+
+From HB Require Import structures.
+
+From mathcomp Require Import
+  ssreflect ssrfun ssrbool ssrnat eqtype seq choice fintype tuple bigop
+  generic_quotient.
+
+From deriving Require Import deriving.
+
+From extructures Require Import ord fset fmap ffun fperm.
+
+From nominal Require Import axioms name structures.
+From nominal.instances Require Import function.
+From nominal.support Require Import basic function.
+
+Set Implicit Arguments.
+Unset Strict Implicit.
+Unset Printing Implicit Defensive.
+
+Class HasFinSupp (T : renamingType) (x : T) :=
+  has_finsuppP : exists N, finsupp x N.
+
+Section FSFun.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variables (T S : renamingType).
+Implicit Types (x y z : T) (f : T -> S).
+
+Record fsfun := FSFun {
+  fsfun_val :> T -> S;
+  fsfunP : HasFinSupp fsfun_val;
+}.
+Definition fsfun_of & phant (T -> S) := fsfun.
+Identity Coercion fsfun_of_fsfun : fsfun_of >-> fsfun.
+
+Notation "{ 'fsfun' T }" :=
+  (fsfun_of (Phant T))
+  (at level 0, format "{ 'fsfun'  T }")
+  : form_scope.
+Implicit Types (fs_f : {fsfun T -> S}).
+
+Lemma fsfun_val_inj : injective fsfun_val.
+Proof.
+case=> [f fP] [g gP] /= e_fg; rewrite e_fg in fP gP *.
+by rewrite (PropI fP gP).
+Qed.
+
+Lemma rename_fsfun_subproof s fs_f :
+  exists N, finsupp (rename s (fsfun_val fs_f)) N.
+Proof.
+case: fs_f => [f [N fs]]; exists (s @: N); exact: finsupp_rename.
+Qed.
+
+Definition rename_fsfun s fs_f :=
+  FSFun (rename_fsfun_subproof s fs_f).
+
+HB.instance Definition _ := hasRenaming.Build fsfun rename_fsfun.
+
+Lemma rename_fsfunA : ren_associative fsfun.
+Proof.
+move=> s1 s2 f; apply: fsfun_val_inj => /=; exact: renameA.
+Qed.
+
+Lemma rename_fsfun_nominalP fs_f : exists N, finsupp fs_f N.
+Proof.
+case: fs_f => [f [N fs]]; exists N => s dis; apply: fsfun_val_inj => /=.
+exact: fs dis.
+Qed.
+
+#[hnf]
+HB.instance Definition _ :=
+  isNominal.Build fsfun rename_fsfunA rename_fsfun_nominalP.
+
+#[hnf]
+HB.instance Definition _ :=
+  Nominal.copy {fsfun T -> S} fsfun.
+
+End FSFun.

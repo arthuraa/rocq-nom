@@ -47,58 +47,6 @@ Implicit Types (s : {fperm name}) (x y : T) (f : T -> S) (N : {fset name}).
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
-Lemma finsupp_finsupp2 x N : finsupp x N -> finsupp2 x N.
-Proof.
-move=> fs n n' n_N n'_N; rewrite fs //.
-apply: (fdisjoint_trans (fsubset_supp_fperm2 _ _)).
-by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N n'_N.
-Qed.
-
-Lemma eq_in_rename N s1 s2 x :
-  finsupp x N ->
-  {in N, s1 =1 s2} ->
-  rename s1 x = rename s2 x.
-Proof.
-move=> x_N e; apply: (canRL (renameKV s2)); rewrite renameA.
-apply/x_N/fdisjointP=> n; rewrite mem_supp fpermM /=.
-by rewrite (can2_eq (fpermKV s2) (fpermK _)); apply/contra=> /e ->.
-Qed.
-
-Lemma renameP N s x : finsupp x N -> rename s x = rename (fperm s N) x.
-Proof.
-move=> /eq_in_rename; apply=> n n_in; symmetry; apply/fpermE=> // n1 n2 _ _.
-exact: fperm_inj.
-Qed.
-
-Lemma finsupp_rename x N s :
-  finsupp x N -> finsupp (rename s x) (s @: N).
-Proof.
-move=> x_N s' dis; rewrite renameA.
-apply: (eq_in_rename x_N) => n n_N; rewrite fpermM /=.
-have {}n_N : s n \in s @: N by apply/imfsetP; eauto.
-by apply/suppPn; apply: contraTN n_N => ?; rewrite (fdisjointP dis).
-Qed.
-
-Lemma finsupp_lb_finsupp_lb2 x N :
-  finsupp x N ->
-  finsupp_lb x N ->
-  finsupp_lb2 x N.
-Proof.
-move=> fs ms n n' n_N fix_x.
-have [//|n'_N] := boolP (n' \in N).
-have fs' := @finsupp_rename _ _ (fperm2 n n') fs; rewrite fix_x in fs'.
-have n_N': n \notin fperm2 n n' @: N.
-  rewrite -{1}(fperm2R n n') mem_imfset_inj //; exact: fperm_inj.
-have /fsubsetP/(_ _ n_N) := ms _ fs'; by rewrite (negbTE n_N').
-Qed.
-
-Lemma minsuppP x N : minsupp x N ->
-  forall N', reflect (finsupp x N') (N :<=: N').
-Proof.
-move=> [x_N minN] N'; apply/(iffP idP); last exact: minN.
-move=> N_N'; exact: finsuppS x_N.
-Qed.
-
 End Support.
 
 Section DecNominalTheory.
@@ -187,68 +135,6 @@ End DecNominalOrdTheory.
 
 Lemma namesT (T : trivialNominalType) (x : T) : names x = fset0.
 Proof. apply/eqP/names0P=> s; exact: renameT. Qed.
-
-Class HasFinSupp (T : renamingType) (x : T) :=
-  has_finsuppP : exists N, finsupp x N.
-
-Section FSFun.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Variables (T S : renamingType).
-Implicit Types (x y z : T) (f : T -> S).
-
-Record fsfun := FSFun {
-  fsfun_val :> T -> S;
-  fsfunP : HasFinSupp fsfun_val;
-}.
-Definition fsfun_of & phant (T -> S) := fsfun.
-Identity Coercion fsfun_of_fsfun : fsfun_of >-> fsfun.
-
-Notation "{ 'fsfun' T }" :=
-  (fsfun_of (Phant T))
-  (at level 0, format "{ 'fsfun'  T }")
-  : form_scope.
-Implicit Types (fs_f : {fsfun T -> S}).
-
-Lemma fsfun_val_inj : injective fsfun_val.
-Proof.
-case=> [f fP] [g gP] /= e_fg; rewrite e_fg in fP gP *.
-by rewrite (PropI fP gP).
-Qed.
-
-Lemma rename_fsfun_subproof s fs_f :
-  exists N, finsupp (rename s (fsfun_val fs_f)) N.
-Proof.
-case: fs_f => [f [N fs]]; exists (s @: N); exact: finsupp_rename.
-Qed.
-
-Definition rename_fsfun s fs_f :=
-  FSFun (rename_fsfun_subproof s fs_f).
-
-HB.instance Definition _ := hasRenaming.Build fsfun rename_fsfun.
-
-Lemma rename_fsfunA : ren_associative fsfun.
-Proof.
-move=> s1 s2 f; apply: fsfun_val_inj => /=; exact: renameA.
-Qed.
-
-Lemma rename_fsfun_nominalP fs_f : exists N, finsupp fs_f N.
-Proof.
-case: fs_f => [f [N fs]]; exists N => s dis; apply: fsfun_val_inj => /=.
-exact: fs dis.
-Qed.
-
-#[hnf]
-HB.instance Definition _ :=
-  isNominal.Build fsfun rename_fsfunA rename_fsfun_nominalP.
-
-#[hnf]
-HB.instance Definition _ :=
-  Nominal.copy {fsfun T -> S} fsfun.
-
-End FSFun.
 
 Section OptionRenamingType.
 
