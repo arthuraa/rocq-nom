@@ -7,6 +7,7 @@ theories/name.v
 theories/structures.v
 theories/instances/trivial.v
 theories/instances/function.v
+theories/instances/prod.v
 theories/instances/name.v
 theories/support/basic.v
 theories/support/function.v
