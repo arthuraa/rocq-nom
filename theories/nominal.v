@@ -250,11 +250,6 @@ HB.instance Definition _ :=
 
 End FSFun.
 
-Global Instance iter_eqvar (T : renamingType) : Equivariant (@iter T).
-Proof.
-apply/eqvarIf3=> /= s k f x; elim: k=> [|k IH] //=; solve_rename_eq.
-Qed.
-
 Section SeqRenamingType.
 
 Local Open Scope fset_scope.

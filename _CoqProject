@@ -13,3 +13,4 @@ theories/instances/mem.v
 theories/support/basic.v
 theories/support/function.v
 theories/support/solver.v
+theories/support/more.v
