@@ -33,6 +33,12 @@ apply: (fdisjoint_trans (fsubset_supp_fperm2 n n')).
 by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N' n'_N'.
 Qed.
 
+Lemma finsuppS x N1 N2 : N1 :<=: N2 -> finsupp x N1 -> finsupp x N2.
+Proof.
+move=> N1_sub_N2 x_N1 s s_N1; apply: x_N1.
+rewrite !(fdisjointC (supp s)) in s_N1 *; exact: fdisjoint_trans s_N1.
+Qed.
+
 End PreRenamingTheory.
 
 Section RenamingTheory.
@@ -75,5 +81,8 @@ Proof. move=> e s _; exact: e. Qed.
 
 Lemma rename0 s x : Equivariant x -> rename s x = x.
 Proof. by apply; rewrite fdisjoints0. Qed.
+
+Lemma eqvar_finsupp x N : Equivariant x -> finsupp x N.
+Proof. exact/finsuppS/fsub0set. Qed.
 
 End RenamingTheory.

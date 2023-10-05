@@ -54,12 +54,6 @@ apply: (fdisjoint_trans (fsubset_supp_fperm2 _ _)).
 by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N n'_N.
 Qed.
 
-Lemma finsuppS x N1 N2 : N1 :<=: N2 -> finsupp x N1 -> finsupp x N2.
-Proof.
-move=> N1_sub_N2 x_N1 s s_N1; apply: x_N1.
-rewrite !(fdisjointC (supp s)) in s_N1 *; exact: fdisjoint_trans s_N1.
-Qed.
-
 Lemma eq_in_rename N s1 s2 x :
   finsupp x N ->
   {in N, s1 =1 s2} ->
