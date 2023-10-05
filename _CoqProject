@@ -6,5 +6,5 @@ theories/axioms.v
 theories/name.v
 theories/structures.v
 theories/instances/trivial.v
-theories/instances/fun.v
+theories/instances/function.v
 theories/instances/name.v
