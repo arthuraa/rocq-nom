@@ -16,25 +16,26 @@ Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
 
-Module RenamingProps.
+HB.mixin Record hasRenaming T := {rename : {fperm name} -> T -> T}.
 
-Section Properties.
+#[short(type="preRenamingType")]
+HB.structure Definition PreRenaming := {T & hasRenaming T}.
+
+Notation ren_left_id T :=
+  (forall (x : T), rename 1%fperm x = x).
+
+Notation ren_associative T :=
+  (forall (s1 s2 : {fperm name}) (x : T),
+    rename s1 (rename s2 x) = rename (s1 * s2)%fperm x).
+
+Section PreRenamingTheory.
+
+Variable T : preRenamingType.
+
+Implicit Types (s : {fperm name}) (x y z : T) (N : {fset name}).
 
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
-
-Definition left_id T (r : {fperm name} -> T -> T) :=
-  forall x, r 1 x = x.
-
-Definition associative T (r : {fperm name} -> T -> T) :=
-  forall s1 s2 x, r s1 (r s2 x) = r (s1 * s2) x.
-
-Variable (T : Type) (rename : {fperm name} -> T -> T).
-
-Implicit Types (x y z : T) (s : {fperm name}) (N : {fset name}).
-Implicit Types (n : name).
-
-Hypothesis rA : associative rename.
 
 Definition finsupp x N :=
   forall s, supp s :#: N -> rename s x = x.
@@ -43,34 +44,13 @@ Definition finsupp2 x N :=
   forall n n',
     n \notin N -> n' \notin N -> rename (fperm2 n n') x = x.
 
-Lemma rename1 x : (exists N, finsupp x N) -> rename 1 x = x.
-Proof. by case=> [? ->]; rewrite // supp1 fdisjoint0s. Qed.
-
-Lemma finsupp2_finsupp x N : finsupp2 x N -> finsupp x N.
-move=> fs s.
-elim/fperm2_rect: s=> [_|n n' s Pn Pn' IH].
-  by rewrite -(fperm2xx (fresh N)) fs // freshP.
-have [->|neq dis] := altP (n =P n'); first by rewrite fperm2xx fperm_mul1s.
-have n_nin: n \notin N.
-  move/fdisjointP: dis; apply; rewrite mem_supp fpermM /= (suppPn Pn).
-  by rewrite fperm2L eq_sym.
-have n'_nin := (fdisjointP dis _ Pn').
-have {dis} /IH dis: fdisjoint (supp s) N.
-  apply/fdisjointP=> n'' Pn''; move/fdisjointP: dis; apply.
-  rewrite mem_supp fpermM /=; case: fperm2P; last by rewrite -mem_supp.
-    by rewrite -fperm_supp in Pn''; move=> e; rewrite e (negbTE Pn) in Pn''.
-  by move=> _; apply: contra Pn=> /eqP ->.
-by rewrite -rA dis fs.
-Qed.
-
 Definition finsupp_lb x N :=
-  forall N', finsupp x N' -> fsubset N N'.
+  forall N', finsupp x N' -> N :<=: N'.
 
 Definition finsupp_lb2 x N :=
   forall n n', n \in N -> rename (fperm2 n n') x = x -> n' \in N.
 
-Definition minsupp x N :=
-  finsupp x N /\ finsupp_lb x N.
+Definition minsupp x N := finsupp x N /\ finsupp_lb x N.
 
 Lemma finsupp_lb2_minsupp x N :
   finsupp x N ->
@@ -86,31 +66,48 @@ apply: (fdisjoint_trans (fsubset_supp_fperm2 n n')).
 by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N' n'_N'.
 Qed.
 
-End Properties.
+Lemma minsupp0 x : finsupp x fset0 -> minsupp x fset0.
+Proof. by move=> ?; split => // N _; rewrite fsub0set. Qed.
 
-End RenamingProps.
+End PreRenamingTheory.
 
-HB.mixin Record hasRenaming T := {
-  rename : {fperm name} -> T -> T;
-  rename1 : RenamingProps.left_id rename;
-  renameA : RenamingProps.associative rename;
+HB.mixin Record isRenaming T of hasRenaming T := {
+  rename1 : ren_left_id T;
+  renameA : ren_associative T;
 }.
 
 #[short(type="renamingType")]
-HB.structure Definition Renaming := {T of hasRenaming T}.
+HB.structure Definition Renaming := {T of isRenaming T}.
 
 #[short(type="renamingOrdType")]
 HB.structure Definition RenamingOrd :=
-  {T of hasRenaming T & Ord.Ord T}.
+  {T of isRenaming T & Ord.Ord T}.
 
 Section RenamingTheory.
 
 Variable T : renamingType.
+Implicit Types (x y z : T) (s : {fperm name}) (N : {fset name}).
+Implicit Types (n : name).
 
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
-Implicit Types (s : {fperm name}) (x : T) (n : name) (N : {fset name}).
+Lemma finsupp2_finsupp x N : finsupp2 x N -> finsupp x N.
+move=> fs s.
+elim/fperm2_rect: s=> [_|n n' s Pn Pn' IH].
+  by rewrite -(fperm2xx (fresh N)) fs // freshP.
+have [->|neq dis] := altP (n =P n'); first by rewrite fperm2xx fperm_mul1s.
+have n_nin: n \notin N.
+  move/fdisjointP: dis; apply; rewrite mem_supp fpermM /= (suppPn Pn).
+  by rewrite fperm2L eq_sym.
+have n'_nin := (fdisjointP dis _ Pn').
+have {dis} /IH dis: fdisjoint (supp s) N.
+  apply/fdisjointP=> n'' Pn''; move/fdisjointP: dis; apply.
+  rewrite mem_supp fpermM /=; case: fperm2P; last by rewrite -mem_supp.
+    by rewrite -fperm_supp in Pn''; move=> e; rewrite e (negbTE Pn) in Pn''.
+  by move=> _; apply: contra Pn=> /eqP ->.
+by rewrite -renameA dis fs.
+Qed.
 
 Lemma renameK s : cancel (@rename T s) (@rename T s^-1).
 Proof. by move=> x; rewrite renameA fperm_mulVs rename1. Qed.
@@ -124,21 +121,6 @@ Proof. exact: (can_inj (renameK s)). Qed.
 End RenamingTheory.
 
 Prenex Implicits renameA rename1 renameK renameKV rename_inj.
-
-Definition finsupp (T : renamingType) (x : T) N :=
-  RenamingProps.finsupp (@rename T) x N.
-
-Definition finsupp2 (T : renamingType) (x : T) N :=
-  RenamingProps.finsupp2 (@rename T) x N.
-
-Definition finsupp_lb (T : renamingType) (x : T) N :=
-  RenamingProps.finsupp_lb (@rename T) x N.
-
-Definition finsupp_lb2 (T : renamingType) (x : T) N :=
-  RenamingProps.finsupp_lb2 (@rename T) x N.
-
-Definition minsupp (T : renamingType) (x : T) N :=
-  RenamingProps.minsupp (@rename T) x N.
 
 Section Support.
 
@@ -155,9 +137,6 @@ move=> fs n n' n_N n'_N; rewrite fs //.
 apply: (fdisjoint_trans (fsubset_supp_fperm2 _ _)).
 by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N n'_N.
 Qed.
-
-Lemma finsupp2_finsupp x N : finsupp2 x N -> finsupp x N.
-Proof. apply: RenamingProps.finsupp2_finsupp; exact: renameA. Qed.
 
 Lemma finsuppS x N1 N2 : N1 :<=: N2 -> finsupp x N1 -> finsupp x N2.
 Proof.
@@ -203,17 +182,6 @@ have n_N': n \notin fperm2 n n' @: N.
 have /fsubsetP/(_ _ n_N) := ms _ fs'; by rewrite (negbTE n_N').
 Qed.
 
-Lemma finsupp_lb2_minsupp x N :
-  finsupp x N ->
-  finsupp_lb2 x N ->
-  minsupp x N.
-Proof.
-by move=> fs ms; apply: RenamingProps.finsupp_lb2_minsupp.
-Qed.
-
-Lemma minsupp0 x : finsupp x fset0 -> minsupp x fset0.
-Proof. by move=> ?; split => // N _; rewrite fsub0set. Qed.
-
 Lemma minsuppP x N : minsupp x N ->
   forall N', reflect (finsupp x N') (N :<=: N').
 Proof.
@@ -244,25 +212,34 @@ Implicit Types (s : {fperm name}) (x y : T) (f : T -> S).
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
-Definition rename_fun s f x := rename s (f (rename s^-1 x)).
+HB.instance Definition _ :=
+  hasRenaming.Build (T -> S) (fun s f x => rename s (f (rename s^-1 x))).
 
-Lemma rename_fun1 : RenamingProps.left_id rename_fun.
+Lemma rename_funE s f x : rename s f (rename s x) = rename s (f x).
+Proof. by rewrite -{2}[x](renameK s). Qed.
+
+Lemma funER s (f g : T -> S) :
+  (forall x, rename s (f x) = g (rename s x)) ->
+  rename s f = g.
 Proof.
-by move=> ?; apply: funE => ?; rewrite /rename_fun fperm1V !rename1.
+move=> efg; apply: funE => x.
+by rewrite -[x](renameKV s) rename_funE efg.
 Qed.
 
-Lemma rename_funA : RenamingProps.associative rename_fun.
+Lemma rename_fun1 : ren_left_id (T -> S).
+Proof. by move=> f; apply: funER => x; rewrite !rename1. Qed.
+
+Lemma rename_funA : ren_associative (T -> S).
 Proof.
-move=> s1 s2 f; apply: funE => ?.
-by rewrite /rename_fun !renameA fperm_inv_mul.
+move=> s1 s2 f; apply: funE => x.
+rewrite -[in LHS](renameKV s1 x) rename_funE.
+rewrite -[in LHS](renameKV s2 (rename _ x)) rename_funE.
+by rewrite !renameA -fperm_inv_mul.
 Qed.
 
 #[hnf]
 HB.instance Definition _ :=
-  hasRenaming.Build (T -> S) rename_fun1 rename_funA.
-
-Lemma rename_funE s f x : rename s f (rename s x) = rename s (f x).
-Proof. by rewrite -{2}[x](renameK s). Qed.
+  isRenaming.Build (T -> S) rename_fun1 rename_funA.
 
 Lemma finsupp_app (f : T -> S) (x : T) Nf Nx :
   finsupp f Nf ->
@@ -274,14 +251,6 @@ by rewrite -rename_funE fs_x // fs_f //.
 Qed.
 
 End RenameFunction.
-
-Lemma funER (T S : renamingType) s (f g : T -> S) :
-  (forall x, rename s (f x) = g (rename s x)) ->
-  rename s f = g.
-Proof.
-move=> efg; apply: funE => x.
-by rewrite -[x](renameKV s) rename_funE efg.
-Qed.
 
 Lemma eqvarIf (T S : renamingType) (f : T -> S) :
   (forall s x, rename s (f x) = f (rename s x)) ->
@@ -313,16 +282,20 @@ HB.mixin Record Renaming_isNominal T of Renaming T := {
 HB.structure Definition Nominal :=
   {T of Renaming_isNominal T & Renaming T}.
 
-HB.factory Record isNominal T := {
-  rename : {fperm name} -> T -> T;
-  renameA : RenamingProps.associative rename;
-  nominalP : forall x : T, exists N, RenamingProps.finsupp rename x N;
+HB.factory Record isNominal T of hasRenaming T := {
+  renameA : ren_associative T;
+  nominalP : forall x : T, exists N, finsupp x N;
 }.
 
 HB.builders Context T of isNominal T.
 
+Lemma rename1 : ren_left_id T.
+Proof.
+by move=> x; have [N ->] := nominalP x; rewrite // supp1 fdisjoint0s.
+Qed.
+
 HB.instance Definition _ :=
-  hasRenaming.Build T (fun x => RenamingProps.rename1 (nominalP x)) renameA.
+  isRenaming.Build T rename1 renameA.
 
 HB.instance Definition _ :=
   Renaming_isNominal.Build T nominalP.
@@ -429,31 +402,21 @@ Qed.
 
 End DecNominalOrdTheory.
 
-HB.factory Record isDecNominal T := {
-  rename : {fperm name} -> T -> T;
+HB.factory Record isDecNominal T of hasRenaming T := {
   names : T -> {fset name};
-  renameA : RenamingProps.associative rename;
-  namesP : forall x : T, RenamingProps.minsupp rename x (names x);
+  renameA : ren_associative T;
+  namesP : forall x : T, minsupp x (names x);
 }.
 
 HB.builders Context T of isDecNominal T.
 
-Lemma rename1 : RenamingProps.left_id rename.
-Proof.
-move=> x; apply: RenamingProps.rename1; exists (names x).
-by case: (namesP x).
-Qed.
+Lemma nominalP (x : T) : exists N, finsupp x N.
+Proof. by exists (names x); case: (namesP x). Qed.
 
 Implicit Types x : T.
 
 HB.instance Definition _ :=
-  hasRenaming.Build T rename1 renameA.
-
-Lemma nominalP x : exists N, finsupp x N.
-Proof. by exists (names x); case: (namesP x). Qed.
-
-HB.instance Definition _ :=
-  Renaming_isNominal.Build T nominalP.
+  isNominal.Build T renameA nominalP.
 
 HB.instance Definition _ :=
   Nominal_isDecNominal.Build T namesP.
@@ -467,27 +430,26 @@ Local Open Scope fperm_scope.
 
 Implicit Types (s : {fperm name}) (n : name).
 
-Definition name_rename s n := s n.
+HB.instance Definition _ := hasRenaming.Build name (fun s n => s n).
+
+Lemma name_renameA : ren_associative name.
+Proof. by move=> ???; symmetry; exact: fpermM. Qed.
+
+Lemma renamenE s n : rename s n = s n. Proof. by []. Qed.
 
 Definition name_names n := fset1 n.
 
-Lemma name_renameA : RenamingProps.associative name_rename.
-Proof. by rewrite /name_rename; move=> ???; rewrite fpermM. Qed.
-
-Lemma name_namesP n :
-  RenamingProps.minsupp name_rename n (name_names n).
+Lemma name_namesP n : minsupp n (name_names n).
 Proof.
-rewrite /name_rename /name_names.
-apply: RenamingProps.finsupp_lb2_minsupp.
-- by move=> s; rewrite fdisjoints1 mem_suppN => /eqP ->.
-- by move=> n1 n2 /fset1P <-{n}; rewrite in_fset1 fperm2L=> ->.
+apply: finsupp_lb2_minsupp.
+- by move=> s; rewrite fdisjoints1 mem_suppN => /eqP.
+- move=> n1 n2 /fset1P <-{n}; rewrite in_fset1 eq_sym => <-.
+  exact/eqP/fperm2L.
 Qed.
 
 #[hnf]
 HB.instance Definition _ :=
   isDecNominal.Build name name_renameA name_namesP.
-
-Lemma renamenE s n : rename s n = s n. Proof. by []. Qed.
 
 Lemma namesnE n : names n = fset1 n.
 Proof. by []. Qed.
@@ -515,23 +477,15 @@ HB.builders Context T of isTrivialNominal T.
 
 Implicit Types (s : {fperm name}) (x y z : T).
 
-Let trivial_rename s x := x.
+HB.instance Definition _ := hasRenaming.Build T (fun _ x => x).
+
 Let trivial_names x : {fset name} := fset0.
-
-HB.instance Definition _ :=
-  @hasRenaming.Build T trivial_rename (fun _ => erefl) (fun _ _ _ => erefl).
-
-Lemma nominalP x : exists N, finsupp x N.
-Proof. by exists fset0. Qed.
-
-HB.instance Definition _ :=
-  Renaming_isNominal.Build T nominalP.
 
 Lemma trivial_names_minsupp x : minsupp x (trivial_names x).
 Proof. exact: minsupp0. Qed.
 
 HB.instance Definition _ :=
-  Nominal_isDecNominal.Build T trivial_names_minsupp.
+  isDecNominal.Build T (fun _ _ _ => erefl) trivial_names_minsupp.
 
 HB.instance Definition _ :=
   DecNominal_isTrivial.Build T (fun _ _ => erefl).
@@ -554,20 +508,21 @@ Variable T : renamingType.
 
 Implicit Types (p : mem_pred T) (x y : T) (s : {fperm name}).
 
-Definition rename_mem_pred s p : mem_pred T :=
-  Mem (rename s (in_mem^~ p)).
-
-Lemma rename_mem_pred1 : RenamingProps.left_id rename_mem_pred.
-Proof. by case=> p; congr (Mem _); rewrite rename1. Qed.
-
-Lemma rename_mem_predA : RenamingProps.associative rename_mem_pred.
-Proof. by move=> s1 s2 p; congr (Mem _); rewrite -renameA. Qed.
-
 HB.instance Definition _ :=
-  hasRenaming.Build (mem_pred T) rename_mem_pred1 rename_mem_predA.
+  hasRenaming.Build (mem_pred T)
+    (fun s p => Mem (rename s (in_mem^~ p))).
 
 Lemma rename_memE s x p : in_mem (rename s x) (rename s p) = in_mem x p.
 Proof. by rewrite /in_mem /= rename_funE. Qed.
+
+Lemma rename_mem_pred1 : ren_left_id (mem_pred T).
+Proof. by case=> p; congr (Mem _); rewrite rename1. Qed.
+
+Lemma rename_mem_predA : ren_associative (mem_pred T).
+Proof. by move=> s1 s2 p; congr (Mem _); rewrite -renameA. Qed.
+
+HB.instance Definition _ :=
+  isRenaming.Build (mem_pred T) rename_mem_pred1 rename_mem_predA.
 
 Global Instance in_mem_eqvar : Equivariant (@in_mem T).
 Proof.
@@ -873,20 +828,21 @@ Implicit Type (s : {fperm name}).
 
 Implicit Type (p : T * S).
 
-Definition prod_rename s p := (rename s p.1, rename s p.2).
-
-Lemma prod_rename1 : RenamingProps.left_id prod_rename.
-Proof. by rewrite /prod_rename; case=> ??; rewrite /= !rename1. Qed.
-
-Lemma prod_renameA : RenamingProps.associative prod_rename.
-Proof. by rewrite /prod_rename; move=> ?? [x y]; rewrite !renameA. Qed.
-
-#[hnf]
 HB.instance Definition _ :=
-  hasRenaming.Build (T * S)%type prod_rename1 prod_renameA.
+  hasRenaming.Build (T * S)%type (fun s p => (rename s p.1, rename s p.2)).
 
 Lemma renamepE s p : rename s p = (rename s p.1, rename s p.2).
 Proof. by []. Qed.
+
+Lemma prod_rename1 : ren_left_id (T * S).
+Proof. by case=> ??; rewrite renamepE /= !rename1. Qed.
+
+Lemma prod_renameA : ren_associative (T * S).
+Proof. by move=> ?? [??] /=; rewrite renamepE !renameA. Qed.
+
+#[hnf]
+HB.instance Definition _ :=
+  isRenaming.Build (T * S)%type prod_rename1 prod_renameA.
 
 #[global]
 Instance pair_equivariant : Equivariant (@pair T S).
@@ -1000,13 +956,14 @@ Qed.
 Definition rename_fsfun s fs_f :=
   FSFun (rename_fsfun_subproof s fs_f).
 
-Lemma rename_fsfunA : RenamingProps.associative rename_fsfun.
+HB.instance Definition _ := hasRenaming.Build fsfun rename_fsfun.
+
+Lemma rename_fsfunA : ren_associative fsfun.
 Proof.
 move=> s1 s2 f; apply: fsfun_val_inj => /=; exact: renameA.
 Qed.
 
-Lemma rename_fsfun_nominalP fs_f :
-  exists N, RenamingProps.finsupp rename_fsfun fs_f N.
+Lemma rename_fsfun_nominalP fs_f : exists N, finsupp fs_f N.
 Proof.
 case: fs_f => [f [N fs]]; exists N => s dis; apply: fsfun_val_inj => /=.
 exact: fs dis.
@@ -1014,7 +971,11 @@ Qed.
 
 #[hnf]
 HB.instance Definition _ :=
-  isNominal.Build {fsfun T -> S} rename_fsfunA rename_fsfun_nominalP.
+  isNominal.Build fsfun rename_fsfunA rename_fsfun_nominalP.
+
+#[hnf]
+HB.instance Definition _ :=
+  Nominal.copy {fsfun T -> S} fsfun.
 
 End FSFun.
 
@@ -1031,27 +992,26 @@ Local Open Scope fperm_scope.
 Variable T : renamingType.
 Implicit Type (xs : seq T).
 
-Definition seq_rename s xs := map (rename s) xs.
+HB.instance Definition _ :=
+  hasRenaming.Build (seq T) (fun s xs => map (rename s) xs).
 
-Lemma seq_rename1 : RenamingProps.left_id seq_rename.
+Lemma renamesE s xs : rename s xs = map (rename s) xs.
+Proof. by []. Qed.
+
+Lemma seq_rename1 : ren_left_id (seq T).
 Proof.
-rewrite /seq_rename => xs.
-rewrite -[RHS]map_id; apply: eq_map => x.
+move=> xs; rewrite renamesE -[RHS]map_id; apply: eq_map => x.
 by rewrite rename1.
 Qed.
 
-Lemma seq_renameA : RenamingProps.associative seq_rename.
+Lemma seq_renameA : ren_associative (seq T).
 Proof.
-rewrite /seq_rename.
-by move=> ???; rewrite -map_comp (eq_map (@renameA T _ _)).
+by move=> ???; rewrite renamesE -map_comp (eq_map (@renameA T _ _)).
 Qed.
 
 #[hnf]
 HB.instance Definition _ :=
-  hasRenaming.Build (seq T) seq_rename1 seq_renameA.
-
-Lemma renamesE s xs : rename s xs = map (rename s) xs.
-Proof. by []. Qed.
+  isRenaming.Build (seq T) seq_rename1 seq_renameA.
 
 Global Instance nil_eqvar : Equivariant (@nil T).
 Proof. by []. Qed.
@@ -1191,21 +1151,22 @@ Variable T S : renamingType.
 
 Implicit Types (x y : T + S) (a : T) (b : S).
 
-Definition sum_rename s x :=
-  match x with
-  | inl x => inl (rename s x)
-  | inr x => inr (rename s x)
-  end.
+HB.instance Definition _ :=
+  hasRenaming.Build (T + S)%type (fun s x =>
+    match x with
+    | inl x => inl (rename s x)
+    | inr x => inr (rename s x)
+    end).
 
-Lemma sum_rename1 : RenamingProps.left_id sum_rename.
-Proof. by case=> ? //=; rewrite rename1. Qed.
+Lemma sum_rename1 : ren_left_id (T + S).
+Proof. case=> ? //=; [congr inl|congr inr]; exact/rename1. Qed.
 
-Lemma sum_renameA : RenamingProps.associative sum_rename.
-Proof. by move=> ?? [] x //=; rewrite renameA. Qed.
+Lemma sum_renameA : ren_associative (T + S).
+Proof. by move=> ?? [] x //=; [congr inl|congr inr]; rewrite renameA. Qed.
 
 #[hnf]
 HB.instance Definition _ :=
-  hasRenaming.Build (T + S)%type sum_rename1 sum_renameA.
+  isRenaming.Build (T + S)%type sum_rename1 sum_renameA.
 
 Global Instance inl_eqvar : Equivariant (@inl T S).
 Proof. exact/eqvarIf. Qed.
@@ -1271,20 +1232,21 @@ Section OptionRenamingType.
 Variable T : renamingType.
 Implicit Type x : option T.
 
-Definition option_rename s x := omap (rename s) x.
-
-Lemma option_rename1 : RenamingProps.left_id option_rename.
-Proof. by case=> //= a; rewrite rename1. Qed.
-
-Lemma option_renameA : RenamingProps.associative option_rename.
-Proof. by move=> ?? [] //= a; rewrite renameA. Qed.
-
-#[hnf]
 HB.instance Definition _ :=
-  hasRenaming.Build (option T) option_rename1 option_renameA.
+  hasRenaming.Build (option T) (fun s => omap (rename s)).
 
 Lemma renameoE s x : rename s x = omap (rename s) x.
 Proof. by []. Qed.
+
+Lemma option_rename1 : ren_left_id (option T).
+Proof. by case=> //= a; rewrite renameoE /= rename1. Qed.
+
+Lemma option_renameA : ren_associative (option T).
+Proof. by move=> ?? [] //= a; rewrite renameoE /= renameA. Qed.
+
+#[hnf]
+HB.instance Definition _ :=
+  isRenaming.Build (option T) option_rename1 option_renameA.
 
 Global Instance Some_eqvar : Equivariant (@Some T).
 Proof. exact/eqvarIf. Qed.
@@ -1387,29 +1349,28 @@ Local Open Scope fperm_scope.
 
 Implicit Type (X : {fset T}) (x y : T).
 
-Definition fset_rename s X := rename s @: X.
-
-Lemma fset_rename1 : RenamingProps.left_id fset_rename.
-Proof.
-rewrite /fset_rename => X.
-rewrite -[RHS]imfset_id; apply/eq_imfset/rename1.
-Qed.
-
-Lemma fset_renameA : RenamingProps.associative fset_rename.
-Proof.
-rewrite /fset_rename.
-by move=> ???; rewrite -imfset_comp /=; apply/eq_imfset/renameA.
-Qed.
-
-#[hnf]
 HB.instance Definition _ :=
-  hasRenaming.Build (FSet.fset_type T) fset_rename1 fset_renameA.
-#[hnf]
-HB.instance Definition _ :=
-  Renaming.copy {fset T} (FSet.fset_type T).
+  hasRenaming.Build (FSet.fset_type T) (fun s X => rename s @: X).
 
 Lemma renamefsE s X : rename s X = rename s @: X.
 Proof. by []. Qed.
+
+Lemma fset_rename1 : ren_left_id {fset T}.
+Proof.
+by move=> X; rewrite renamefsE -[RHS]imfset_id; apply/eq_imfset/rename1.
+Qed.
+
+Lemma fset_renameA : ren_associative {fset T}.
+Proof.
+by move=> ???; rewrite renamefsE -imfset_comp /=; apply/eq_imfset/renameA.
+Qed.
+
+#[hnf]
+HB.instance Definition _ :=
+  isRenaming.Build (FSet.fset_type T) fset_rename1 fset_renameA.
+#[hnf]
+HB.instance Definition _ :=
+  Renaming.copy {fset T} (FSet.fset_type T).
 
 Lemma eq_fsetR s X Y :
   (forall x, (x \in X) = (rename s x \in Y)) ->
@@ -1661,22 +1622,23 @@ Implicit Type (m : {fmap T -> S}).
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
-Definition fmap_rename s m :=
-  mkfmapfp (fun x => rename s (m (rename s^-1 x)))
-    (rename s (domm m)).
+HB.instance Definition _ :=
+  hasRenaming.Build {fmap T -> S} (fun s m =>
+    mkfmapfp (fun x => rename s (m (rename s^-1 x)))
+      (rename s (domm m))).
 
-Lemma fmap_renameE s m x : fmap_rename s m x = rename s (m (rename s^-1 x)).
+Lemma fmap_renameE s m x : rename s m x = rename s (m (rename s^-1 x)).
 Proof.
 rewrite mkfmapfpE (mem_imfset_can _ _ (renameK s) (renameKV s)) mem_domm.
 by case: (m _).
 Qed.
 
-Lemma fmap_rename1 : RenamingProps.left_id fmap_rename.
+Lemma fmap_rename1 : ren_left_id {fmap T -> S}.
 Proof.
 by move=> m; apply/eq_fmap=> x; rewrite fmap_renameE fperm1V !rename1.
 Qed.
 
-Lemma fmap_renameA : RenamingProps.associative fmap_rename.
+Lemma fmap_renameA : ren_associative {fmap T -> S}.
 Proof.
 move=> s1 s2 m; apply/eq_fmap=> x.
 by rewrite !fmap_renameE !renameA fperm_inv_mul.
@@ -1684,11 +1646,11 @@ Qed.
 
 #[hnf]
 HB.instance Definition _ :=
-  hasRenaming.Build (FMap.fmap_type T S)
-                    fmap_rename1 fmap_renameA.
+  isRenaming.Build {fmap T -> S}
+    fmap_rename1 fmap_renameA.
 #[hnf]
 HB.instance Definition _ :=
-  Renaming.copy {fmap T -> S} (FMap.fmap_type T S).
+  Renaming.copy (FMap.fmap_type T S) {fmap T -> S}.
 
 Lemma renamemE s m k : rename s m k = rename s (m (rename s^-1 k)).
 Proof. exact: fmap_renameE. Qed.
