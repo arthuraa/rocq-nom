@@ -1425,12 +1425,6 @@ Ltac solve_equivariant' :=
   | [ |- Equivariant ?x ] => rewrite /Equivariant; solve_finsupp'
   end.
 
-Global Instance app_eqvar {T S : renamingType} (f : T -> S) (x : T) :
-  Equivariant f ->
-  Equivariant x ->
-  Equivariant (f x).
-Proof. apply: app_finsupp_eqv. Qed.
-
 Section MoreFmap.
 
 Local Open Scope fset_scope.

@@ -104,3 +104,9 @@ by rewrite fsubUset min_Nx // min_Ny.
 Qed.
 
 End Theory.
+
+Global Instance app_eqvar {T S : renamingType} (f : T -> S) (x : T) :
+  Equivariant f ->
+  Equivariant x ->
+  Equivariant (f x).
+Proof. apply: app_finsupp_eqv. Qed.
