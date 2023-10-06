@@ -124,6 +124,13 @@ move=> [x_N minN] N'; apply/(iffP idP); last exact: minN.
 move=> N_N'; exact: finsuppS x_N.
 Qed.
 
+Lemma minsupp_eq x N1 N2 : minsupp x N1 -> minsupp x N2 -> N1 = N2.
+Proof.
+move=> minN1 minN2; apply/eqP; rewrite eqEfsubset; apply/andP; split.
+- by apply/(minsuppP minN1); case: minN2.
+- by apply/(minsuppP minN2); case: minN1.
+Qed.
+
 Lemma finsupp_finsupp2 x N : finsupp x N -> finsupp2 x N.
 Proof.
 move=> fs n n' n_N n'_N; rewrite fs //.
@@ -199,6 +206,9 @@ Proof. exact: (minsuppP (namesP x)). Qed.
 
 Lemma names0 x : Equivariant x -> names x = fset0.
 Proof. by move=> eqv_x; apply/eqP/names0P=> s; rewrite rename0. Qed.
+
+Lemma eq_names x N : minsupp x N -> names x = N.
+Proof. apply/minsupp_eq/namesP. Qed.
 
 End DecNominalTheory.
 

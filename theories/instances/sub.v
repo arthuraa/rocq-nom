@@ -71,8 +71,22 @@ HB.end.
 
 Global Existing Instance val_eqvar.
 
+Section SubRenamingTheory.
+
+Variables (T : renamingType) (P : pred T) (S : subRenamingType P).
+
+Implicit Types (a : S) (N : {fset name}).
+
+Lemma finsupp_val a N : finsupp (\val a) N = finsupp a N.
+Proof. rewrite finsupp_eqv_inj //; exact: val_inj. Qed.
+
+Lemma minsupp_val a N : minsupp (\val a) N = minsupp a N.
+Proof. rewrite app_minsupp_eqv //; exact: val_inj. Qed.
+
+End SubRenamingTheory.
+
 #[short(type="subNominalType")]
-HB.structure Definition SubNominal (T : nominalType) (P : pred T) :=
+HB.structure Definition SubNominal (T : renamingType) (P : pred T) :=
   {S of SubRenaming T P S & Renaming_isNominal S}.
 
 HB.factory Record isSubNominal
@@ -94,7 +108,7 @@ HB.instance Definition _ :=
 Lemma nominalP a : exists N, finsupp a N.
 Proof.
 have [N NP] := nominalP (\val a); exists N.
-exact: app_finsupp_eqv_inj val_inj NP.
+by rewrite finsupp_val in NP.
 Qed.
 
 HB.instance Definition _ :=
@@ -103,7 +117,7 @@ HB.instance Definition _ :=
 HB.end.
 
 #[short(type="subDecNominalType")]
-HB.structure Definition SubDecNominal (T : nominalType) (P : pred T) :=
+HB.structure Definition SubDecNominal (T : renamingType) (P : pred T) :=
   {S of SubNominal T P S & Nominal_isDecNominal S}.
 
 HB.factory Record isSubDecNominal
@@ -125,11 +139,39 @@ HB.instance Definition _ :=
 Definition sub_names a := names (\val a).
 
 Lemma sub_namesP a : minsupp a (sub_names a).
-Proof.
-have := namesP (\val a); rewrite app_minsupp_eqv //; exact: val_inj.
-Qed.
+Proof. by have := namesP (\val a); rewrite minsupp_val. Qed.
 
 HB.instance Definition _ :=
   Nominal_isDecNominal.Build S sub_namesP.
+
+HB.end.
+
+Section SubDecNominalTheory.
+
+Variables (T : decNominalType) (P : pred T) (S : subDecNominalType P).
+
+Implicit Types (a : S) (N : {fset name}).
+
+Lemma names_val a : names (\val a) = names a.
+Proof. by apply/eq_names; rewrite minsupp_val; exact: namesP. Qed.
+
+End SubDecNominalTheory.
+
+HB.structure Definition SubTrivialNominal (T : renamingType) (P : pred T) :=
+  {S of SubDecNominal T P S & DecNominal_isTrivial S}.
+
+HB.factory Record isSubTrivialNominal
+  (T : trivialNominalType) (P : pred T) S of SubDecNominal T P S := {}.
+
+HB.builders Context (T : trivialNominalType) (P : pred T) S
+  & isSubTrivialNominal T P S.
+
+Implicit Types (s : {fperm name}) (a : S).
+
+Lemma renameT s a : rename s a = a.
+Proof. by apply/names0P; rewrite -names_val namesT. Qed.
+
+HB.instance Definition _ :=
+  DecNominal_isTrivial.Build S renameT.
 
 HB.end.

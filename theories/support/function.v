@@ -45,6 +45,14 @@ have {1} <- : rename s f = f by apply: equivariantP; rewrite fdisjoints0.
 by rewrite rename_funE (fx_N _ s_N).
 Qed.
 
+Lemma finsupp_eqv_inj (f : T -> S) x N :
+  Equivariant f -> injective f ->
+  finsupp (f x) N = finsupp x N.
+Proof.
+move=> eqv_f inj_f; apply: PropE; split; last exact: app_finsupp_eqv.
+exact: app_finsupp_eqv_inj.
+Qed.
+
 Lemma app_minsupp_eqv (f : T -> S) x N :
   Equivariant f -> injective f ->
   minsupp (f x) N = minsupp x N.
