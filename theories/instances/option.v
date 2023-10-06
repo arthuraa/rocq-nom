@@ -98,7 +98,7 @@ Definition option_names x :=
 Lemma option_renameP x : minsupp x (option_names x).
 Proof.
 case: x => [a|]; last exact: minsupp0.
-apply: app_minsupp_eqv; [exact: Some_inj|exact: namesP].
+rewrite app_minsupp_eqv; [exact: namesP|exact: Some_inj].
 Qed.
 
 HB.instance Definition _ :=

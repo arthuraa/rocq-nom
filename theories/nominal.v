@@ -11,95 +11,12 @@ From deriving Require Import deriving.
 From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
+From nominal.instances Require Import trivial function.
 From nominal.support Require Import basic.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
-
-Module SubNominal.
-
-Section ClassDef.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Variable T : nominalType.
-Variable P : pred T.
-
-Structure type := Pack {
-  sort : subType P;
-  _ : {eqvar P}
-}.
-
-Local Coercion sort : type >-> subType.
-
-Implicit Type (s : {fperm name}).
-
-Variable (sT : type).
-
-Let subeqvar s x : P x = P (rename s x).
-Proof. by case: sT => ? e; rewrite -[RHS]e. Qed.
-
-Implicit Type (x : sT).
-
-Definition subType_rename s x : sT :=
-  Sub (rename s (val x))
-      (eq_ind (P (val x)) is_true (valP x) _ (subeqvar s _)).
-
-Definition subType_names x := names (val x).
-
-Lemma subType_renameP : Nominal.axioms subType_rename subType_names.
-Proof.
-rewrite /subType_rename; split.
-- by move=> s1 s2 s; apply: val_inj; rewrite /= !SubK renameA.
-- move=> n n' x n_nin n'_nin; apply: val_inj; rewrite /= !SubK.
-  by apply: namesNNE.
-- move=> n n' x n_in /(f_equal val); rewrite /= !SubK.
-  by apply: namesTeq.
-Qed.
-
-Definition nominalMixin := NominalMixin subType_renameP.
-Definition nominalType := NominalType sT nominalMixin.
-
-Definition pack (sT : subType P) m & phant sT := Pack sT m.
-
-End ClassDef.
-
-Module Import Exports.
-Coercion sort : type >-> subType.
-Coercion nominalType : type >-> Nominal.type.
-Canonical nominalType.
-Notation subNominalType := type.
-Notation SubNominalType T m := (@pack _ _ _ m (Phant T)).
-Notation "[ 'nominalMixin' 'of' T 'by' <: ]" :=
-    (nominalMixin _ : Nominal.mixin_of T)
-  (at level 0, format "[ 'nominalMixin'  'of'  T  'by'  <: ]") : form_scope.
-End Exports.
-
-End SubNominal.
-Export SubNominal.Exports.
-
-Section SubNominalTheory.
-
-Variables (T : nominalType) (P : pred T) (sT : subNominalType P).
-
-Implicit Types (s : {fperm name}) (x : sT).
-
-Global Instance val_eqvar : {eqvar (@val _ _ sT)}.
-Proof. move=> s x _ <-; symmetry; exact: SubK. Qed.
-
-Lemma nomR_val s x1 x2 : nomR s (val x1) (val x2) -> nomR s x1 x2.
-Proof. by move=> x1x2; apply: val_inj; rewrite -x1x2 val_eqvar. Qed.
-
-Global Instance nomR_Sub s (y1 y2 : T) (p1 : P y1) (p2 : P y2) :
-  nomR s y1 y2 -> nomR s (Sub y1 p1 : sT) (Sub y2 p2).
-Proof. by move=> y1y2; eapply nomR_val; rewrite !SubK. Qed.
-
-Lemma subnamesE x : names x = names (val x).
-Proof. by []. Qed.
-
-End SubNominalTheory.
 
 Section TransferNominalType.
 

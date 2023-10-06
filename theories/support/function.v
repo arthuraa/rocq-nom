@@ -47,10 +47,13 @@ Qed.
 
 Lemma app_minsupp_eqv (f : T -> S) x N :
   Equivariant f -> injective f ->
-  minsupp x N -> minsupp (f x) N.
+  minsupp (f x) N = minsupp x N.
 Proof.
-move=> eqv_f inj_f [x_N x_N_min]; split; first by exact: app_finsupp_eqv.
-by move=> N' x_N'; apply: x_N_min; apply: app_finsupp_eqv_inj.
+move=> eqv_f inj_f; apply: PropE; split; move=> [fsN minN].
+- split; first exact: app_finsupp_eqv_inj.
+  move=> N' fsN'; apply: minN; exact: app_finsupp_eqv.
+- split; first by exact: app_finsupp_eqv.
+  by move=> N' x_N'; apply: minN; apply: app_finsupp_eqv_inj.
 Qed.
 
 Lemma app_finsupp2 (f : T -> S -> R) x y N :

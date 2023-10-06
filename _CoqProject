@@ -17,6 +17,7 @@ theories/instances/option.v
 theories/instances/fset.v
 theories/instances/fmap.v
 theories/instances/cancel.v
+theories/instances/sub.v
 theories/support/basic.v
 theories/support/function.v
 theories/support/solver.v

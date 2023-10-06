@@ -86,7 +86,7 @@ Definition sum_names x :=
 
 Lemma sum_namesP x : minsupp x (sum_names x).
 Proof.
-case: x => x; apply: app_minsupp_eqv; do ?[exact: namesP];
+case: x => x; rewrite app_minsupp_eqv; do ?[exact: namesP];
 by move=> ?? [].
 Qed.
 
