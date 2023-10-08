@@ -104,7 +104,7 @@ Qed.
 
 End FSetRenamingType.
 
-Global Instance imfset_eqvar {T S : decNominalOrdType} :
+Global Instance imfset_eqvar {T S : renamingOrdType} :
   Equivariant (@imfset T S).
 Proof.
 apply/eqvarIf2 => /= s f X.
