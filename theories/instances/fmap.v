@@ -164,36 +164,6 @@ HB.instance Definition _ (T S : nominalOrdType) :=
 HB.instance Definition _ (T S : nominalOrdType) :=
   Nominal.on {fmap T -> S}.
 
-(* MOVE *)
-Section DommSpec.
-
-Variables (T : ordType) (S : Type).
-Implicit Types (m : {fmap T -> S}) (x : T) (y : S).
-
-Variant domm_spec m x : option S -> bool -> Type :=
-| InDomm y of x \in domm m & m x = Some y : domm_spec m x (Some y) true
-| NotinDomm of x \notin domm m & m x = None : domm_spec m x None false.
-
-Lemma dommP' m x : domm_spec m x (m x) (x \in domm m).
-Proof.
-by rewrite mem_domm; case mx: (m x) => [y|] //=; constructor;
-rewrite // mem_domm mx.
-Qed.
-
-Lemma eq_fmap' m1 m2 :
-  domm m1 = domm m2 ->
-  (forall x, x \in domm m1 -> x \in domm m2 -> m1 x = m2 x) ->
-  m1 = m2.
-Proof.
-move=> edom evals; apply/eq_fmap => x.
-case: (dommP' m2 x) => [y|] xdom2 m2x.
-- by rewrite -m2x; apply: evals; rewrite // edom.
-- by apply/dommPn; rewrite edom.
-Qed.
-
-End DommSpec.
-(* /MOVE *)
-
 Section FMapDecNominalOrdType.
 
 Variables (T : decNominalOrdType) (S : decNominalType).
@@ -206,19 +176,6 @@ Local Open Scope fperm_scope.
 Definition fmap_names m :=
   names (domm m) :|: names ((fun x => names (m x)) @: domm m).
 
-(*
-Lemma fmap_namesE m :
-  fmap_names m = names ((fun x => names x :|: names (m x)) @: domm m).
-Proof.
-apply/eq_fset=> /= n; apply/(sameP idP)/(iffP idP).
-- rewrite namesfsE /=; case/bigcupP=> /= _ /imfsetP [x ? ->] _.
-  by rewrite namesfsnE => n_in; apply/bigcupP; exists x.
-- rewrite namesfsE /=; case/bigcupP=> x xdom _ nx; apply/bigcupP.
-  exists (names x :|: names (m x)); rewrite // ?namesfsnE //.
-  by apply/imfsetP; exists x.
-Qed.
-*)
-
 Local Instance fmap_names_eqvar : Equivariant fmap_names.
 Proof. by rewrite /fmap_names; solve_equivariant'. Qed.
 
@@ -227,7 +184,7 @@ Proof.
 apply/minsupp_eqv=> s; rewrite fdisjointUr; case/andP=> sdom scodom.
 have edom: domm (rename s m) = rename s (domm m).
   by rewrite -[rename s (domm m)]rename_funE [rename s domm]rename0.
-apply/eq_fmap'; first by rewrite edom finsupp_names.
+apply/eq_in_fmap; first by rewrite edom finsupp_names.
 move=> x; rewrite edom; case/imfsetP => {}x mx -> _; rewrite renamemE renameK.
 have s_x: supp s :#: names x.
   move: sdom; rewrite ![supp s :#: _]fdisjointC; apply: fdisjoint_trans.
@@ -289,7 +246,7 @@ Lemma namesm_filter p m : names (filterm p m) :<=: names m.
 Proof.
 apply/fsubsetP=> n /namesmP [x mx nmx]; apply/namesmP; exists x.
   by move: mx; apply/fsubsetP/domm_filter.
-move: mx nmx; rewrite mem_domm filtermE; case: dommP' => [y|] //=.
+move: mx nmx; rewrite mem_domm filtermE; case: getmP => [y|] //=.
 by case: ifP => //.
 Qed.
 
