@@ -18,33 +18,6 @@ Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
 
-Section TransferNominalType.
-
-Local Open Scope fset_scope.
-Local Open Scope fperm_scope.
-
-Variables (T : ordType) (S : nominalType) (f : T -> S) (g : S -> T).
-
-Hypothesis fK : cancel f g.
-Hypothesis gK : cancel g f.
-
-Definition bij_rename s x := g (rename s (f x)).
-
-Definition bij_names x := names (f x).
-
-Lemma bij_renameP : Nominal.axioms bij_rename bij_names.
-Proof.
-rewrite /bij_rename /bij_names; split.
-- by move=> ???; rewrite gK renameA.
-- by move=> ?????; rewrite namesNNE.
-- move=> ??? Pn h; apply: namesTeq; eauto.
-  by apply: (canRL gK).
-Qed.
-
-Definition BijNominalMixin := NominalMixin bij_renameP.
-
-End TransferNominalType.
-
 Module BoundEq.
 
 Local Open Scope fset_scope.
