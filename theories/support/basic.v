@@ -144,6 +144,29 @@ move=> /eq_in_rename; apply=> n n_in; symmetry; apply/fpermE=> // n1 n2 _ _.
 exact: fperm_inj.
 Qed.
 
+Lemma finsuppI x N1 N2 :
+  finsupp x N1 -> finsupp x N2 -> finsupp x (N1 :&: N2).
+Proof.
+move=> /finsupp_finsupp2 fs1 /finsupp_finsupp2 fs2.
+apply: finsupp2_finsupp => n1 n2.
+have [->|n1n2] := altP (n1 =P n2); first by rewrite fperm2xx rename1.
+rewrite !in_fsetI; case/nandP=> n1_nin; case/nandP=> n2_nin.
+- exact: fs1 n1_nin n2_nin.
+- move: (fresh _) (freshP (n1 |: (n2 |: (N1 :|: N2)))) => n3.
+  rewrite !in_fsetU1 !in_fsetU !negb_or.
+  case/and4P => n3n1 n3n2 n3N1 n3N2.
+  rewrite -(@fperm2D _ n2 n3 n1) // 1?eq_sym //.
+  rewrite -{2}(fperm2R n2 n3) -fperm2J fperm2V -!renameA fs2 //.
+  by rewrite fs1 // fs2.
+- move: (fresh _) (freshP (n1 |: (n2 |: (N1 :|: N2)))) => n3.
+  rewrite !in_fsetU1 !in_fsetU !negb_or.
+  case/and4P => n3n1 n3n2 n3N1 n3N2.
+  rewrite -(@fperm2D _ n2 n3 n1) // 1?eq_sym //.
+  rewrite -{2}(fperm2R n2 n3) -fperm2J fperm2V -!renameA fs1 //.
+  by rewrite fs2 // fs1.
+- exact: fs2 n1_nin n2_nin.
+Qed.
+
 End RenamingTheory.
 
 Section DecNominalTheory.

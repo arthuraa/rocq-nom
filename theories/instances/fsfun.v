@@ -78,4 +78,16 @@ HB.instance Definition _ :=
 HB.instance Definition _ :=
   Nominal.copy {fsfun T -> S} fsfun.
 
+#[global]
+Instance fsfun_val_eqvar : Equivariant fsfun_val.
+Proof. by apply/eqvarIf => /= s fs_f. Qed.
+
+Lemma rename_fsfunE s fs_f x : rename s fs_f (rename s x) = rename s (fs_f x).
+Proof. exact: rename_funE. Qed.
+
 End FSFun.
+
+Notation "{ 'fsfun' T }" :=
+  (fsfun_of (Phant T))
+  (at level 0, format "{ 'fsfun'  T }")
+  : form_scope.

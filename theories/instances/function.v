@@ -79,3 +79,28 @@ Lemma eqvarIf3 (T S R U : renamingType) (f : T -> S -> R -> U) :
 Proof.
 move=> e; apply/eqvarI=> s; do 3![apply/funER=> ?]; exact: e.
 Qed.
+
+Lemma rename_funEV (T S : renamingType) (f : T -> S) :
+  Equivariant f ->
+  forall s x, rename s (f x) = f (rename s x).
+Proof.
+move=> f_eqv s x.
+by rewrite -rename_funE [rename s f]equivariantP // fdisjoints0.
+Qed.
+
+Lemma rename_funEV2 (T S R : renamingType) (f : T -> S -> R) :
+  Equivariant f ->
+  forall s x y, rename s (f x y) = f (rename s x) (rename s y).
+Proof.
+move=> f_eqv s x y.
+by rewrite -!rename_funE [rename s f]equivariantP // fdisjoints0.
+Qed.
+
+Lemma rename_funEV3 (T S R U : renamingType) (f : T -> S -> R -> U) :
+  Equivariant f ->
+  forall s x y z, rename s (f x y z) =
+                    f (rename s x) (rename s y) (rename s z).
+Proof.
+move=> f_eqv s x y z.
+by rewrite -!rename_funE [rename s f]equivariantP // fdisjoints0.
+Qed.

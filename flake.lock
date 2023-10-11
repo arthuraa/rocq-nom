@@ -36,11 +36,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1696867996,
-        "narHash": "sha256-YZwJq62D4WtsrOaSsjg5CPH4WOgVGVf84VlGyhnE1jg=",
+        "lastModified": 1697043050,
+        "narHash": "sha256-tDa3iXN2lFoWfMr3y6y3Ma5pTAk+14eFajws2zlUilg=",
         "owner": "arthuraa",
         "repo": "extructures",
-        "rev": "f84c6dcfac261ba134d0eadc191930a99ef39531",
+        "rev": "a82aaaf361517b2463b4a3d712a209a9000303c7",
         "type": "github"
       },
       "original": {
