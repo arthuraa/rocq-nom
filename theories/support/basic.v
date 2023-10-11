@@ -29,14 +29,13 @@ move: (fresh _) (freshP (N :|: N')) => n'.
 rewrite in_fsetU negb_or; case/andP => n'_N n'_N'.
 have [//|n_N'] := boolP (n \in N').
 rewrite (Nmin _ _ n_N) // x_N' // in n'_N *.
-apply: (fdisjoint_trans (fsubset_supp_fperm2 n n')).
+apply: (fdisjointSl (fsubset_supp_fperm2 n n')).
 by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N' n'_N'.
 Qed.
 
 Lemma finsuppS x N1 N2 : N1 :<=: N2 -> finsupp x N1 -> finsupp x N2.
 Proof.
-move=> N1_sub_N2 x_N1 s s_N1; apply: x_N1.
-rewrite !(fdisjointC (supp s)) in s_N1 *; exact: fdisjoint_trans s_N1.
+move=> N1_sub_N2 x_N1 s s_N1; apply: x_N1; exact: fdisjointSr s_N1.
 Qed.
 
 End PreRenamingTheory.
@@ -134,7 +133,7 @@ Qed.
 Lemma finsupp_finsupp2 x N : finsupp x N -> finsupp2 x N.
 Proof.
 move=> fs n n' n_N n'_N; rewrite fs //.
-apply: (fdisjoint_trans (fsubset_supp_fperm2 _ _)).
+apply: (fdisjointSl (fsubset_supp_fperm2 _ _)).
 by rewrite !fdisjointUl fdisjoint0s !fdisjoint1s n_N n'_N.
 Qed.
 

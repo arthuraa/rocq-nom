@@ -51,7 +51,7 @@ Proof.
 elim: k ns => [|k IH] ns /=; first exact: fdisjoint0s.
 apply/fdisjointP=> n /fsetU1P [->|]; first exact: freshP.
 move: n; apply/fdisjointP; rewrite fdisjointC.
-apply/(fdisjoint_trans (fsubsetUr (fset1 (fresh ns)) ns)).
+apply/(fdisjointSl (fsubsetUr (fset1 (fresh ns)) ns)).
 by rewrite fdisjointC.
 Qed.
 

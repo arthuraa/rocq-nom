@@ -192,8 +192,7 @@ apply: minsupp_eqv; last first.
 move=> /= s s_X; rewrite -[in RHS](imfset_id X).
 apply/eq_in_imfset=> x x_in.
 suff s_x: supp s :#: names x by rewrite finsupp_names.
-move: s_X; rewrite ![supp s :#: _]fdisjointC; apply: fdisjoint_trans.
-exact: bigcup_sup.
+move: s_X; apply: fdisjointSr; exact: bigcup_sup.
 Qed.
 
 #[hnf]

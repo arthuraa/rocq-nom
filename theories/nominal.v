@@ -75,7 +75,7 @@ apply/eqP.
 exists (s2 * s1); last by rewrite -renameA re1.
 move: {re2} dis2; rewrite -{}re1 -rename_funEV -[l _]rename_funEV.
 rewrite -rename_funEV2 renameJ ?namesfsnE // => dis2.
-by apply: (fdisjoint_trans (supp_mul _ _)); rewrite fdisjointUl dis2.
+by apply: (fdisjointSl (supp_mul _ _)); rewrite fdisjointUl dis2.
 Qed.
 
 Definition equivRel := Eval hnf in EquivRel eq eq_refl eq_sym eq_trans.
@@ -125,8 +125,7 @@ symmetry; rewrite -[LHS]reprK /=; apply/eqmodP/BoundEq.eqP.
 eexists; last by eauto.
 move: (repr bx)=> {bx} x.
 move: (supp_avoid (D :\: (names x :\: l x)) (names x)).
-rewrite ![fdisjoint (supp _) _]fdisjointC; apply: fdisjoint_trans.
-apply/fsubsetP=> n /fsetDP [n_in n_nin].
+apply: fdisjointSr; apply/fsubsetP=> n /fsetDP [n_in n_nin].
 by rewrite !(in_fsetD, negb_and, negb_or, negbK) /= n_in n_nin.
 Qed.
 
@@ -136,7 +135,7 @@ case: bx=> bx; rewrite [unbind]unlock /=.
 move: (repr bx) => {bx} x.
 set s := avoid (D :\: (names x :\: l x)) (names x); set x' := rename _ _.
 rewrite -(fsetID D (names x :\: l x)) fdisjointUl; apply/andP; split.
-  apply: (fdisjoint_trans (fsubsetIr _ _)).
+  apply: (fdisjointSl (fsubsetIr _ _)).
   suff ->: names x :\: l x = names x' :\: l x'.
     rewrite fdisjointC; apply/fdisjointP=> n n_in.
     by rewrite in_fsetD negb_and negbK n_in.
@@ -144,13 +143,11 @@ rewrite -(fsetID D (names x :\: l x)) fdisjointUl; apply/andP; split.
   rewrite /x' -rename_funEV -[l _]rename_funEV -rename_funEV2.
   rewrite renameJ // namesfsnE.
   move: (supp_avoid (D :\: (names x :\: l x)) (names x)).
-  rewrite ![supp _ :#: _]fdisjointC; apply: fdisjoint_trans.
-  apply/fsubsetP=> n /fsetDP [n_in n_nin].
+  apply: fdisjointSr; apply/fsubsetP=> n /fsetDP [n_in n_nin].
   by rewrite !(in_fsetD, negb_and, negb_or, negbK) /= n_in n_nin.
-rewrite fdisjointC /x' -[l x']namesfsnE.
-apply: (@fdisjoint_trans _ _ (names x')).
-  exact/names_fsubsetP/app_finsupp_eqv/finsupp_names.
-rewrite /x' -rename_funEV /s; exact: avoidP.
+rewrite fdisjointC /x' -[l x']namesfsnE; apply: (@fdisjointSl _ _ (names x')).
+- exact/names_fsubsetP/app_finsupp_eqv/finsupp_names.
+- rewrite /x' -rename_funEV /s; exact: avoidP.
 Qed.
 
 Lemma bind_eqP x1 x2 :
@@ -188,7 +185,7 @@ have sub : supp (fperm s (names x1)) :<=: supp s.
   by rewrite fpermE // => ????; apply: fperm_inj.
 exists (fperm s (names x1)).
 split; last by rewrite -renameP //; exact: finsupp_names.
-  by apply: fdisjoint_trans; eauto.
+  by apply: fdisjointSl; eauto.
 apply/fsubsetP=> n n_in.
 case/fsubsetP/(_ _ n_in)/fsetUP: (supp_fperm s (names x1)) => n_in_x.
   move/fsubsetP/(_ _ n_in) in sub; move/fdisjointP/(_ _ sub): dis.
@@ -210,7 +207,7 @@ Proof.
 case/esym/bind_eqP: (unbindK D (bind x)) (unbindP D (bind x))=> s dis <- disx.
 pose s' := fperm s (l x).
 have dis': supp s' :#: names x :\: l x.
-  apply: (fdisjoint_trans (supp_fperm s (l x))).
+  apply: (fdisjointSl (supp_fperm s (l x))).
   rewrite fdisjointC; apply/fdisjointP=> n /fsetDP [] n_in n_nin.
   rewrite in_fsetU negb_or n_nin /=.
   have e : s n = n.
@@ -223,10 +220,9 @@ have e: rename s x = rename s' x.
     rewrite fpermE // => ????; exact: fperm_inj.
   by transitivity n; last symmetry; apply/suppPn; [move: dis'|move: dis];
   rewrite fdisjointC; move/fdisjointP; apply; apply/fsetDP; split.
-move=> dis''; rewrite e; apply: UBindSpec=> //.
-apply: (fdisjoint_trans (supp_fperm _ _)).
-rewrite fdisjointUl fdisjointC dis'' /= -renamefsE.
-by rewrite rename_funEV fdisjointC.
+move=> dis''; rewrite e; apply: UBindSpec=> //; rewrite fdisjointC.
+apply: (fdisjointSr (supp_fperm _ _)).
+by rewrite fdisjointUr dis'' /= -renamefsE rename_funEV.
 Qed.
 
 Lemma ubindP0 x : ubind_spec fset0 x (unbind fset0 (bind x)).
@@ -375,7 +371,7 @@ rewrite fdisjointUr /unbind2=> /andP [dis_x dis_y] disxy disyx.
 set xx := bind x; set yy := bind y.
 have dis: fdisjoint (D :|: names yy) (lT x).
   rewrite /yy fdisjointUl dis_x /=.
-  move: disxy; rewrite fdisjointC; apply: fdisjoint_trans.
+  move: disxy; rewrite fdisjointC; apply: fdisjointSl.
   by eapply nom_finsuppP; finsupp.
 case: (ubindP dis)=> s1 dis_s1; rewrite fdisjointUr.
 case/andP => dis_s1D dis_s1_yy.
@@ -387,16 +383,16 @@ case: (ubindP dis') => /= s2 dis_s2; rewrite fdisjointUr.
 case/andP=> dis_s2D dis_s2_x.
 rewrite -(renameJ dis_s2_x) !renameA.
 apply: UBind2Spec.
-- apply: (fdisjoint_trans (supp_mul _ _)).
+- apply: (fdisjointSl (supp_mul _ _)).
   rewrite fdisjointUl dis_s1 andbT; rewrite -[_ :\: _]namesfsnE in dis_s1.
   rewrite -(renameJ dis_s1) fsetD_eqvar names_eqvar eq_T.
   rewrite fdisjointC; move: dis_s2_x; rewrite fdisjointC.
-  by apply: fdisjoint_trans; rewrite fsubDset fsubsetUr.
-- apply: (fdisjoint_trans (supp_mul s2 s1)); rewrite fdisjointUl.
+  by apply: fdisjointSl; rewrite fsubDset fsubsetUr.
+- apply: (fdisjointSl (supp_mul s2 s1)); rewrite fdisjointUl.
   rewrite /yy namesbE in dis_s1_yy; rewrite dis_s1_yy.
   rewrite -eq_S -names_eqvar -fsetD_eqvar renameJ ?namesfsnE // in dis_s2.
   by rewrite dis_s2.
-by apply: (fdisjoint_trans (supp_mul s2 s1)); rewrite fdisjointUl dis_s2D.
+by apply: (fdisjointSl (supp_mul s2 s1)); rewrite fdisjointUl dis_s2D.
 Qed.
 
 Lemma ubind2P0 x y :
@@ -773,13 +769,13 @@ move: (A' :&: names x) (fsubsetIr A' (names x)) => {} A' subA'.
 case: (urestrP0 subA')=> s _ dis sub.
 rewrite -{1}(renameKV s A) -fsetU_eqvar -restr_eqvar renameJ; last first.
   rewrite namesrE_int fsetUC fdisjointC; rewrite fdisjointC in dis.
-  by apply: fdisjoint_trans dis; rewrite -fsetDDl fsubDset fsubsetUr.
+  by apply: fdisjointSl dis; rewrite -fsetDDl fsubDset fsubsetUr.
 rewrite [LHS]restrI fsetIUl (fsetIidPl subA') -(fsetID (names x) A').
 rewrite ![_ :|: _ :\: _]fsetUC !fsetIUr -!fsetUA !fsetIA.
 rewrite !(fsetUidPr (fsubsetIr _ A')) -[_ :&: _](renameK s) fsetI_eqvar.
 rewrite renameKV [rename s _]renameJ ?namesfsnE // renameJ //.
 rewrite supp_inv fdisjointC namesfsnE; rewrite fdisjointC in dis.
-apply: fdisjoint_trans dis; exact: fsubsetIr.
+apply: fdisjointSl dis; exact: fsubsetIr.
 Qed.
 
 Lemma restr_hide_law : Restriction.law restr_hide.
@@ -947,7 +943,7 @@ Proof.
 move=> fs_f dis; rewrite /bindr.
 have dis': fdisjoint A (A' :&: names x).
   rewrite fdisjointC; move: dis; rewrite fdisjointC.
-  by apply: fdisjoint_trans; rewrite fsubsetIl.
+  by apply: fdisjointSl; rewrite fsubsetIl.
 have sub : fsubset (names (f x)) (A :|: names x).
   by eapply nom_finsuppP; finsupp.
 rewrite hideI [RHS]hideI namesrE elimrE // 1?fdisjointC ?hideP ?fsubsetIr //.
@@ -1077,14 +1073,14 @@ move=> n_nin_D fs_f; rewrite /new.
 move: (fresh _) (freshP D)=> n' n'_nin_D.
 pose s := fperm2 n' n.
 have dis: finsupp_perm D s.
-  rewrite /finsupp_perm (fdisjoint_trans (fsubset_supp_fperm2 _ _)) //.
+  rewrite /finsupp_perm (fdisjointSl (fsubset_supp_fperm2 _ _)) //.
   by apply/fdisjointP=> n'' /fset2P [->|->] {n''} //.
 rewrite -{1 2}(fperm2R n' n : rename s n = n') -hide_eqvar namesnE.
 rewrite ?renameJ // fdisjointC.
-apply: fdisjoint_trans.
+apply: fdisjointSl.
   apply: names_hide.
 suff sub': fsubset (names (f n) :\ n) D.
-  apply: fdisjoint_trans; first exact: sub'.
+  apply: fdisjointSl; first exact: sub'.
   rewrite fdisjointC; exact: dis.
 by rewrite fsubD1set fsetUC -namesnE; eapply nom_finsuppP; finsupp.
 Qed.
@@ -1194,7 +1190,7 @@ Proof.
 move=> fs_P dis; split; first by apply; eauto.
 move=> Px A'' x'' /restr_eqPs [s [dis' sub [eA ex]]] dis''; rewrite -ex.
 suffices dis''': finsupp_perm A s by exact/(fs_P _ dis''' x _ erefl).
-apply: fdisjoint_trans; first exact: sub.
+apply: fdisjointSl; first exact: sub.
 by rewrite fdisjointUl fdisjointC dis fdisjointC dis''.
 Qed.
 
@@ -1399,9 +1395,9 @@ rewrite names_hider namesrE => dis21.
 exists (hide (A1 :|: A2) (Restr (x1, x2))).
 have {} dis21: fdisjoint (names x2) A1.
   rewrite -[names x2](fsetID _ A2) fdisjointUl dis21 andbT.
-  apply: (fdisjoint_trans (fsubsetIr (names x2) A2)).
+  apply: (fdisjointSl (fsubsetIr (names x2) A2)).
   rewrite fdisjointC.
-  by apply: fdisjoint_trans dis12.
+  by apply: fdisjointSl dis12.
 rewrite 2?maprE ?fdisjoint0s //=; split.
 - rewrite [RHS]hideI fsetIUl {2}namesrE.
   rewrite fdisjointC in dis12.
