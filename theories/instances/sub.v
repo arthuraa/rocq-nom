@@ -36,26 +36,23 @@ Local Open Scope fperm_scope.
 
 Implicit Types (x : T) (s : {fperm name}) (a : S).
 
-Definition sub_rename_def s a := rename s (\val a).
-
-Lemma sub_rename_proof s a : P (sub_rename_def s a).
+Lemma sub_rename_proof s a : P (rename s (\val a)).
 Proof.
-rewrite -[P](rename0 s); last exact: pred_eqvar.
+rewrite -{1}[P](rename0 s); last exact: pred_eqvar.
 by rewrite (rename_funE s P) valP.
 Qed.
 
 HB.instance Definition _ :=
   hasRenaming.Build S
-    (fun s a => Sub (sub_rename_def s a) (sub_rename_proof s a)).
+    (fun s a => Sub (rename s (\val a)) (sub_rename_proof s a)).
 
 Lemma sub_rename1 : ren_left_id S.
-Proof. by move=> a; apply: val_inj; rewrite SubK /sub_rename_def rename1. Qed.
+Proof. by move=> a; apply: val_inj; rewrite SubK rename1. Qed.
 
 Lemma sub_renameA : ren_associative S.
 Proof.
 move=> s1 s2 a; apply: val_inj.
-rewrite !SubK /sub_rename_def -renameA; congr (rename _ _).
-by rewrite SubK.
+by rewrite !SubK -renameA; congr (rename _ _).
 Qed.
 
 HB.instance Definition _ :=
