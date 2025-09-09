@@ -187,12 +187,12 @@ have edom: domm (rename s m) = rename s (domm m).
 apply/eq_in_fmap; first by rewrite edom finsupp_names.
 move=> x; rewrite edom; case/imfsetP => {}x mx -> _; rewrite renamemE renameK.
 have s_x: supp s :#: names x.
-  move: sdom; rewrite ![supp s :#: _]fdisjointC; apply: fdisjoint_trans.
+  move: sdom; rewrite ![supp s :#: _]fdisjointC; apply: fdisjointSl.
   by apply/bigcup_sup => //; apply/dommP; exists y1.
 rewrite [rename s x]finsupp_names //.
 suff ?: supp s :#: names (m x) by rewrite finsupp_names.
 suff ?: names (m x) :<=: names ((fun x => names (m x)) @: domm m).
-  move: scodom; rewrite ![supp s :#: _]fdisjointC; exact: fdisjoint_trans.
+  move: scodom; rewrite ![supp s :#: _]fdisjointC; exact: fdisjointSl.
 apply/fsubsetP=> /= n n_mx; apply/bigcupP.
 exists (names (m x)); rewrite // ?namesfsnE //.
 by apply/imfsetP; exists x.
