@@ -1,52 +1,53 @@
 {
-  description = ''
-    Nominal sets in Coq
-  '';
+  description = "Description for the project";
 
-  inputs.flake-utils.url = "github:numtide/flake-utils";
+  inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
-  inputs.deriving.url = "github:arthuraa/deriving";
-  inputs.deriving.inputs.nixpkgs.follows = "nixpkgs";
-  inputs.deriving.inputs.flake-utils.follows = "flake-utils";
+  outputs = inputs@{ self, flake-parts, nixpkgs, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [
+        # To import a flake module
+        # 1. Add foo to inputs
+        # 2. Add foo as a parameter to the outputs function
+        # 3. Add here: foo.flakeModule
 
-  inputs.extructures.url = "github:arthuraa/extructures";
-  inputs.extructures.inputs.nixpkgs.follows = "nixpkgs";
-  inputs.extructures.inputs.flake-utils.follows = "flake-utils";
-  inputs.extructures.inputs.deriving.follows = "deriving";
+      ];
+      systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
+      perSystem = { config, self', inputs', pkgs, system, ... }: {
+        _module.args.pkgs = import nixpkgs {
+          inherit system;
+          overlays = [ self.overlays.default ];
+        };
 
-  outputs = { self, nixpkgs, flake-utils, deriving, extructures }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let pkgs = nixpkgs.legacyPackages.${system};
-          derivingSrc = deriving;
-          extructuresSrc = extructures;
-          lib = pkgs.lib; in rec {
-            packages = rec {
-              coq = pkgs.coq_8_17;
-              coqPackages = pkgs.coqPackages_8_17.overrideScope' (self: super:
-                { mathcomp = super.mathcomp.override {
-                    version = "2.0.0";
-                  };
-                  deriving = super.deriving.overrideAttrs (s: {
-                    version = "dev";
-                    src = derivingSrc;
-                  });
-                  extructures = super.extructures.overrideAttrs (s: {
-                    version = "dev";
-                    src = extructuresSrc;
-                  });
-                });
-              ocaml = pkgs.ocaml;
-            };
+        # Per-system attributes can be defined here. The self' and inputs'
+        # module parameters provide easy access to attributes of the same
+        # system.
 
-            devShell = pkgs.mkShell {
-              packages = with packages; [
-                coq
-                coqPackages.mathcomp.ssreflect
-                coqPackages.deriving
-                coqPackages.extructures
-                ocaml
+        packages.default = pkgs.coqPackages.coq-nom;
+      };
+      flake = {
+        # The usual flake attributes can be defined here, including system-
+        # agnostic ones like nixosModule and system-enumerating ones, although
+        # those are more easily expressed in perSystem.
+
+        overlays.default = final: prev: {
+          coqPackages = prev.coqPackages.overrideScope (final: prev: {
+            coq-nom = prev.mkCoqDerivation {
+              pname = "coq-nom";
+              defaultVersion = "dev";
+              release.dev.src = ./.;
+              propagatedBuildInputs = [
+                final.coq
+                final.mathcomp.ssreflect
+                final.deriving
+                final.extructures
               ];
             };
-      }
-    );
+          });
+        };
+      };
+    };
 }
