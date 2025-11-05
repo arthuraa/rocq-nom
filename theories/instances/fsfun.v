@@ -18,9 +18,6 @@ Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
 
-Class HasFinSupp (T : renamingType) (x : T) :=
-  has_finsuppP : exists N, finsupp x N.
-
 Section FSFun.
 
 Local Open Scope fset_scope.
@@ -85,9 +82,18 @@ Proof. by apply/eqvarIf => /= s fs_f. Qed.
 Lemma rename_fsfunE s fs_f x : rename s fs_f (rename s x) = rename s (fs_f x).
 Proof. exact: rename_funE. Qed.
 
+#[global]
+Instance fsfun_eqvar (f : T -> S) (fsf : HasFinSupp f) :
+  Equivariant f -> Equivariant (FSFun fsf).
+Proof.
+move=> eqf; apply: (app_finsupp_eqv_inj (f := fsfun_val)) => //.
+exact: fsfun_val_inj.
+Qed.
+
 End FSFun.
 
 Notation "{ 'fsfun' T }" :=
   (fsfun_of (Phant T))
   (at level 0, format "{ 'fsfun'  T }")
   : form_scope.
+

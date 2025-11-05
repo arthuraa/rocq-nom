@@ -70,6 +70,9 @@ have {dis} /IH dis: fdisjoint (supp s) N.
 by rewrite -renameA dis fs.
 Qed.
 
+Class HasFinSupp x :=
+  has_finsuppP : exists N, finsupp x N.
+
 Class Equivariant x :=
   equivariantP : finsupp x fset0.
 

@@ -12,6 +12,10 @@ From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial function prod.
 From nominal.support Require Import basic function.
 
+From Stdlib Require Import String.
+
+Open Scope string_scope.
+
 Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
@@ -89,8 +93,8 @@ Ltac collect_finsupps_aux Ps k :=
       intros x;
       first [
           let Ps' := constr:(CommonSupport.mk x :: Ps) in
-          first [ collect_finsupps_aux Ps' | fail 2 ]
-        | collect_finsupps_aux Ps ]
+          first [ collect_finsupps_aux Ps' k | fail 2 ]
+        | collect_finsupps_aux Ps k ]
   end.
 
 Ltac collect_finsupps k :=
@@ -104,88 +108,115 @@ Ltac maybe_solve flag t :=
   tryif (guard flag = 1) then solve [t]
   else first [t | shelve].
 
-Ltac simpl_rename_eq_fun strict :=
+(** Debugging support.  We want to run idtac "message" only when tactics are
+    called with the debugging flag set to 1, which allows us to use the Ltac
+    debugger to jump directly to the place where trace is called.
+    Unfortunately, Rocq treats idtac "message" specially: it is not possible to
+    take "message" as a parameter.  The closest we can do is to take a Rocq
+    level string as a parameter, but these strings are not treated the same way
+    by the Ltac debugger.  We could also have used a tactic notation, but
+    apparently we cannot set the parameters of the notation to be a string to be
+    used with idtac.  Our solution is to write a first class tactic that takes
+    the entire tactic idtac "message" as a parameter. *)
+
+Ltac trace flag message_tac :=
+  tryif (guard flag = 1) then message_tac
+  else idtac.
+
+Ltac simpl_rename_eq_fun strict debug :=
+  trace debug ltac:(idtac "simpl_rename_eq_fun");
   lazymatch goal with
   | [ |- rename ?s (fun _ => _) = (fun _ => _) ] =>
       let x := fresh "x" in
       apply: funER;
       intros x;
       simpl;
-      simpl_rename_eq strict
+      simpl_rename_eq strict debug
   end
 
-with simpl_rename_eq_app strict :=
+with simpl_rename_eq_app strict debug :=
+  trace debug ltac:(idtac "simpl_rename_eq_app");
   lazymatch goal with
   | [ |- rename ?s (?f ?x) = ?f' ?x' ] =>
       rewrite -[LHS]rename_funE;
       let Ef := fresh "Ef" in
       let Ex := fresh "Ex" in
       assert (rename s f = f') as Ef;
-      [maybe_solve strict ltac:(simpl_rename_eq strict)|];
+      [maybe_solve strict ltac:(simpl_rename_eq strict debug)|];
       assert (rename s x = x') as Ex;
-      [maybe_solve strict ltac:(simpl_rename_eq strict)|];
+      [maybe_solve strict ltac:(simpl_rename_eq strict debug)|];
       rewrite 1?Ef 1?Ex;
       maybe_solve strict reflexivity
   end
 
-with simpl_rename_eq_match strict :=
+with simpl_rename_eq_match strict debug :=
+  trace debug ltac:(idtac "simpl_rename_eq_match");
   lazymatch goal with
   | [ |- rename ?s (match ?x with _ => _ end) =
          match ?y with _ => _ end ] =>
       let Ex := fresh "Ex" in
       assert (rename s x = y) as Ex;
-      [maybe_solve strict ltac:(simpl_rename_eq strict)|];
+      [maybe_solve strict ltac:(simpl_rename_eq strict debug)|];
       rewrite -[in RHS]Ex; clear Ex; destruct x; simpl;
-      maybe_solve strict ltac:(simpl_rename_eq strict)
+      maybe_solve strict ltac:(simpl_rename_eq strict debug)
   end
 
-with simpl_rename_eq_eqvar strict :=
+with simpl_rename_eq_eqvar strict debug :=
+  trace debug ltac:(idtac "simpl_rename_eq_eqvar");
   lazymatch goal with
-  | [ |- rename ?s ?x = ?x :> ?T ] => apply (@rename0 _ s x _)
+  | [ |- rename ?s ?x = ?x' :> ?T ] =>
+      convert x x'; apply (@rename0 _ s x _)
   end
 
-with simpl_rename_eq strict :=
-  simpl;
-  (reflexivity || assumption || exact: renameT ||
+with simpl_rename_eq_inner strict debug :=
+  trace debug ltac:(idtac "simpl_rename_eq_inner");
   lazymatch goal with
-  | [ x  : ?T,
-      Nx : finsupp ?x ?N,
-      s_N : is_true (supp ?s :#: ?N)%fset
+  | [ Nx : finsupp ?x ?N,
+      (* Watch out for the coercion from fperm to ffun *)
+      s_N : is_true (supp (_ ?s) :#: ?N)%fset
       |- rename ?s ?x = ?x ] =>
       exact (Nx s s_N)
   | [ |- rename _ _ = rename _ _ ] =>
       fail 1 "Cannot handle equality between two renamings"
   | [ |- rename ?s ?f = ?g :> ?T ] =>
       first [
-          simpl_rename_eq_eqvar strict
-        | simpl_rename_eq_app strict
-        | simpl_rename_eq_fun strict
-        | simpl_rename_eq_match strict
+          simpl_rename_eq_eqvar strict debug
+        | simpl_rename_eq_app strict debug
+        | simpl_rename_eq_fun strict debug
+        | simpl_rename_eq_match strict debug
         ]
-  | [ |- _ = rename _ _ ] => symmetry
-  end).
+  | [ |- _ = rename _ _ ] =>
+      symmetry; simpl_rename_eq_inner strict debug
+  end
 
-Ltac solve_rename_eq := simpl_rename_eq ltac:(1).
+with simpl_rename_eq strict debug :=
+  trace debug ltac:(idtac "simpl_rename_eq");
+  simpl;
+  (reflexivity || assumption || exact: renameT ||
+    simpl_rename_eq_inner strict debug).
 
-Ltac simpl_finsupp strict :=
+Ltac solve_rename_eq := simpl_rename_eq ltac:(1) ltac:(0).
+
+Ltac simpl_finsupp strict debug :=
   collect_finsupps ltac:(fun N =>
+    rewrite /HasFinSupp;
     match goal with
     | [ |- exists N', finsupp ?x N' ] =>
         let s := fresh "s" in
         let s_N := fresh "s_N" in
-        exists N; intros s s_N; simpl_rename_eq strict
+        exists N; intros s s_N; simpl_rename_eq strict debug
     end
   ).
 
-Ltac solve_finsupp := simpl_finsupp ltac:(1).
+Ltac solve_finsupp := simpl_finsupp ltac:(1) ltac:(0).
 
-Ltac simpl_equivariant strict :=
+Ltac simpl_equivariant strict debug :=
   let s := fresh "s" in
   let s_N := fresh "s_N" in
   intros s s_N;
-  simpl_rename_eq strict.
+  simpl_rename_eq strict debug.
 
-Ltac solve_equivariant := simpl_equivariant ltac:(1).
+Ltac solve_equivariant := simpl_equivariant ltac:(1) ltac:(0).
 
 Module Solver.
 

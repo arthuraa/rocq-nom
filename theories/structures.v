@@ -128,7 +128,7 @@ HB.instance Definition _ :=
 
 HB.end.
 
-HB.mixin Record DecNominal_isTrivial T of Renaming T := {
+HB.mixin Record DecNominal_isTrivial T of DecNominal T := {
   renameT : forall s (x : T), rename s x = x;
 }.
 
