@@ -1,6 +1,6 @@
-From Coq Require Import Logic.FunctionalExtensionality.
-From Coq Require Import Logic.PropExtensionality.
-From Coq Require Import Logic.Description.
+From Stdlib Require Import Logic.FunctionalExtensionality.
+From Stdlib Require Import Logic.PropExtensionality.
+From Stdlib Require Import Logic.Description.
 
 From mathcomp Require Import ssreflect ssrfun ssrbool.
 

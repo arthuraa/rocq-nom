@@ -74,8 +74,8 @@ Variables (T : renamingType) (P : pred T) (S : subRenamingType P).
 
 Implicit Types (a : S) (N : {fset name}).
 
-Lemma finsupp_val a N : finsupp (\val a) N = finsupp a N.
-Proof. rewrite finsupp_eqv_inj //; exact: val_inj. Qed.
+Lemma supp_val a N : supp (\val a) N = supp a N.
+Proof. rewrite supp_eqv_inj //; exact: val_inj. Qed.
 
 Lemma minsupp_val a N : minsupp (\val a) N = minsupp a N.
 Proof. rewrite app_minsupp_eqv //; exact: val_inj. Qed.
@@ -102,10 +102,10 @@ Implicit Types (x : T) (a : S) (s : {fperm name}) (N : {fset name}).
 HB.instance Definition _ :=
   isSubRenaming.Build T P S pred_eqvar.
 
-Lemma nominalP a : exists N, finsupp a N.
+Lemma nominalP a : exists N, supp a N.
 Proof.
 have [N NP] := nominalP (\val a); exists N.
-by rewrite finsupp_val in NP.
+by rewrite supp_val in NP.
 Qed.
 
 HB.instance Definition _ :=

@@ -174,7 +174,7 @@ Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
 Definition fmap_names m :=
-  names (domm m) :|: names ((fun x => names (m x)) @: domm m).
+  names (domm m) `|` names ((fun x => names (m x)) @` domm m).
 
 Local Instance fmap_names_eqvar : Equivariant fmap_names.
 Proof. by rewrite /fmap_names; solve_equivariant'. Qed.
@@ -184,15 +184,15 @@ Proof.
 apply/minsupp_eqv=> s; rewrite fdisjointUr; case/andP=> sdom scodom.
 have edom: domm (rename s m) = rename s (domm m).
   by rewrite -[rename s (domm m)]rename_funE [rename s domm]rename0.
-apply/eq_in_fmap; first by rewrite edom finsupp_names.
+apply/eq_in_fmap; first by rewrite edom supp_names.
 move=> x; rewrite edom; case/imfsetP => {}x mx -> _; rewrite renamemE renameK.
-have s_x: supp s :#: names x.
-  move: sdom; rewrite ![supp s :#: _]fdisjointC; apply: fdisjointSl.
+have s_x: finsupp s `#` names x.
+  move: sdom; rewrite ![finsupp s `#` _]fdisjoint_sym; apply: fdisjointSl.
   by apply/bigcup_sup => //; apply/dommP; exists y1.
-rewrite [rename s x]finsupp_names //.
-suff ?: supp s :#: names (m x) by rewrite finsupp_names.
-suff ?: names (m x) :<=: names ((fun x => names (m x)) @: domm m).
-  move: scodom; rewrite ![supp s :#: _]fdisjointC; exact: fdisjointSl.
+rewrite [rename s x]supp_names //.
+suff ?: finsupp s `#` names (m x) by rewrite supp_names.
+suff ?: names (m x) `<=` names ((fun x => names (m x)) @` domm m).
+  move: scodom; rewrite ![finsupp s `#` _]fdisjoint_sym; exact: fdisjointSl.
 apply/fsubsetP=> /= n n_mx; apply/bigcupP.
 exists (names (m x)); rewrite // ?namesfsnE //.
 by apply/imfsetP; exists x.
@@ -206,7 +206,7 @@ HB.instance Definition _ :=
   DecNominal.copy {fmap T -> S} (FMap.fmap_type T S).
 
 Lemma namesmP n m :
-  reflect (exists2 x, x \in domm m & n \in names x :|: names (m x))
+  reflect (exists2 x, x \in domm m & n \in names x `|` names (m x))
           (n \in names m).
 Proof.
 apply/(iffP idP).
@@ -221,28 +221,28 @@ apply/(iffP idP).
 Qed.
 
 Lemma names_unionm_sub m1 m2 :
-  names (unionm m1 m2) :<=: names m1 :|: names m2.
+  names (unionm m1 m2) `<=` names m1 `|` names m2.
 Proof.
-by apply/names_fsubsetP; apply: app_finsupp2_eqv; apply/names_fsubsetP;
+by apply/names_fsubsetP; apply: app_supp2_eqv; apply/names_fsubsetP;
 rewrite ?fsubsetUl // fsubsetUr.
 Qed.
 
-Lemma namesm_unionl m1 m2 : names m1 :<=: names (unionm m1 m2).
+Lemma namesm_unionl m1 m2 : names m1 `<=` names (unionm m1 m2).
 Proof.
 apply/fsubsetP=> n /namesmP [x m1x nm1x]; apply/namesmP.
 by exists x; rewrite ?mem_domm ?unionmE -?mem_domm m1x -?mem_domm //.
 Qed.
 
 Lemma namesm_union_disjoint m1 m2 :
-  domm m1 :#: domm m2 ->
-  names (unionm m1 m2) = names m1 :|: names m2.
+  domm m1 `#` domm m2 ->
+  names (unionm m1 m2) = names m1 `|` names m2.
 Proof.
 move=> dis; apply/eqP; rewrite eqEfsubset fsubUset.
-rewrite [in names m2 :<=: _]unionmC // !namesm_unionl !andbT.
+rewrite [in names m2 `<=` _]unionmC // !namesm_unionl !andbT.
 by rewrite names_unionm_sub.
 Qed.
 
-Lemma namesm_filter p m : names (filterm p m) :<=: names m.
+Lemma namesm_filter p m : names (filterm p m) `<=` names m.
 Proof.
 apply/fsubsetP=> n /namesmP [x mx nmx]; apply/namesmP; exists x.
   by move: mx; apply/fsubsetP/domm_filter.
@@ -251,7 +251,7 @@ by case: ifP => //.
 Qed.
 
 Lemma namesm_mkfmapf f ks :
-  names (mkfmapf f ks) = names ks :|: names ((fun k => names (f k)) @: ks).
+  names (mkfmapf f ks) = names ks `|` names ((fun k => names (f k)) @` ks).
 Proof.
 congr fsetU; rewrite ?domm_mkfmapf //.
 by congr names; apply/eq_in_imfset => x x_ks; rewrite mkfmapfE x_ks.

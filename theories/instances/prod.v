@@ -1,4 +1,4 @@
-From Coq Require Import Ascii String.
+From Stdlib Require Import Ascii String.
 
 From HB Require Import structures.
 
@@ -74,9 +74,9 @@ Implicit Type (s : {fperm name}).
 
 Implicit Type (p : T * S).
 
-Lemma prod_nominalP p : exists N, finsupp p N.
+Lemma prod_nominalP p : exists N, supp p N.
 Proof.
-case: p => x y; apply: app_has_finsupp2_eqv; exact: nominalP.
+case: p => x y; apply: app_has_supp2_eqv; exact: nominalP.
 Qed.
 
 #[hnf]
@@ -100,7 +100,7 @@ Implicit Type (s : {fperm name}).
 
 Implicit Type (p : T * S).
 
-Definition prod_names p := names p.1 :|: names p.2.
+Definition prod_names p := names p.1 `|` names p.2.
 
 Lemma prod_namesP p : minsupp p (prod_names p).
 Proof.
@@ -112,7 +112,7 @@ Qed.
 HB.instance Definition _ :=
   Nominal_isDecNominal.Build (T * S)%type prod_namesP.
 
-Lemma namespE p : names p = names p.1 :|: names p.2.
+Lemma namespE p : names p = names p.1 `|` names p.2.
 Proof. by []. Qed.
 
 End ProdDecNominalType.

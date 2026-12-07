@@ -1,6 +1,6 @@
-From Coq Require Import Ascii String.
+From Stdlib Require Import Ascii String.
 From HB Require Import structures.
-From mathcomp Require Import all_ssreflect.
+From mathcomp Require Import all_boot.
 From extructures Require Import ord.
 From nominal Require Import structures.
 

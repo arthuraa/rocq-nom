@@ -29,9 +29,9 @@ Local Open Scope fperm_scope.
 Implicit Type (X : {fset T}) (x y : T).
 
 HB.instance Definition _ :=
-  hasRenaming.Build (FSet.fset_type T) (fun s X => rename s @: X).
+  hasRenaming.Build (FSet.fset_type T) (fun s X => rename s @` X).
 
-Lemma renamefsE s X : rename s X = rename s @: X.
+Lemma renamefsE s X : rename s X = rename s @` X.
 Proof. by []. Qed.
 
 Lemma fset_rename1 : ren_left_id {fset T}.
@@ -63,7 +63,7 @@ Global Instance fset0_eqvar : Equivariant (@fset0 T).
 Proof. move=> s _; exact: imfset0. Qed.
 
 Global Instance fset1_eqvar : Equivariant (@fset1 T).
-Proof. by apply/eqvarIf => s x; rewrite -imfset1. Qed.
+Proof. by apply/eqvarIf => s x; rewrite -imfset_fset1. Qed.
 
 Global Instance fsetU_eqvar : Equivariant (@fsetU T).
 Proof. by apply/eqvarIf2=> s X Y; rewrite -imfsetU. Qed.
@@ -115,10 +115,10 @@ Qed.
 (* TODO: Find a better name/move? *)
 Lemma minsupp_eqv (T : renamingType) (ns : T -> {fset name}) x :
   Equivariant ns ->
-  finsupp x (ns x) ->
+  supp x (ns x) ->
   minsupp x (ns x).
 Proof.
-move=> eqv_ns fs_x; apply: finsupp_lb2_minsupp => //.
+move=> eqv_ns fs_x; apply: supp_lb2_minsupp => //.
 move=> n1 n2 n1_x <-; set s : {fperm name} := fperm2 n1 n2.
 have <- : rename s (ns x) = ns (rename s x) by solve_rename_eq.
 by rewrite -[x in x \in _](fperm2L n1 n2); apply/imfsetP; exists n1.
@@ -134,8 +134,8 @@ Local Open Scope fperm_scope.
 
 Global Instance names_eqvar : Equivariant (@names T).
 Proof.
-have ns s x : names (rename s x) :<=: rename s (names x).
-  apply/names_fsubsetP; apply: finsupp_rename; exact: finsupp_names.
+have ns s x : names (rename s x) `<=` rename s (names x).
+  apply/names_fsubsetP; apply: supp_rename; exact: supp_names.
 apply/eqvarIf => s x; apply/eqP; rewrite eqEfsubset ns andbT.
 rewrite -[X in fsubset _ X](imfsetK (renameKV s)) imfsetS //.
 by rewrite -[in X in fsubset X _](renameK s x) ns.
@@ -191,7 +191,7 @@ Proof.
 apply: minsupp_eqv; last first.
 move=> /= s s_X; rewrite -[in RHS](imfset_id X).
 apply/eq_in_imfset=> x x_in.
-suff s_x: supp s :#: names x by rewrite finsupp_names.
+suff s_x: finsupp s `#` names x by rewrite supp_names.
 move: s_X; apply: fdisjointSr; exact: bigcup_sup.
 Qed.
 
@@ -221,7 +221,7 @@ apply/(iffP idP).
 by move=> P; apply/namesfsP=> - [x /P/negbTE ->].
 Qed.
 
-Lemma namesfsU X Y : names (X :|: Y) = names X :|: names Y.
+Lemma namesfsU X Y : names (X `|` Y) = names X `|` names Y.
 Proof. by rewrite namesfsE bigcup_fsetU. Qed.
 
 Lemma namesfs_subset X Y :

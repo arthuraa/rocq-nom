@@ -1,4 +1,4 @@
-From Coq Require Import Ascii String.
+From Stdlib Require Import Ascii String.
 
 From HB Require Import structures.
 
@@ -46,9 +46,9 @@ by rewrite (PropI fP gP).
 Qed.
 
 Lemma rename_fsfun_subproof s fs_f :
-  exists N, finsupp (rename s (fsfun_val fs_f)) N.
+  exists N, supp (rename s (fsfun_val fs_f)) N.
 Proof.
-case: fs_f => [f [N fs]]; exists (s @: N); exact: finsupp_rename.
+case: fs_f => [f [N fs]]; exists (s @` N); exact: supp_rename.
 Qed.
 
 Definition rename_fsfun s fs_f :=
@@ -61,7 +61,7 @@ Proof.
 move=> s1 s2 f; apply: fsfun_val_inj => /=; exact: renameA.
 Qed.
 
-Lemma rename_fsfun_nominalP fs_f : exists N, finsupp fs_f N.
+Lemma rename_fsfun_nominalP fs_f : exists N, supp fs_f N.
 Proof.
 case: fs_f => [f [N fs]]; exists N => s dis; apply: fsfun_val_inj => /=.
 exact: fs dis.
@@ -86,7 +86,7 @@ Proof. exact: rename_funE. Qed.
 Instance fsfun_eqvar (f : T -> S) (fsf : HasFinSupp f) :
   Equivariant f -> Equivariant (FSFun fsf).
 Proof.
-move=> eqf; apply: (app_finsupp_eqv_inj (f := fsfun_val)) => //.
+move=> eqf; apply: (app_supp_eqv_inj (f := fsfun_val)) => //.
 exact: fsfun_val_inj.
 Qed.
 

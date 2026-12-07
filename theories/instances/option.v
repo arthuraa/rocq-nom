@@ -1,4 +1,4 @@
-From Coq Require Import Ascii String.
+From Stdlib Require Import Ascii String.
 
 From HB Require Import structures.
 
@@ -68,10 +68,10 @@ Section OptionNominalType.
 Variable T : nominalType.
 Implicit Types (x : option T) (a : T).
 
-Lemma option_rename_nominalP x : exists N, finsupp x N.
+Lemma option_rename_nominalP x : exists N, supp x N.
 Proof.
 case: x=> [a|]; last by exists fset0.
-apply: app_has_finsupp_eqv; exact: nominalP.
+apply: app_has_supp_eqv; exact: nominalP.
 Qed.
 
 #[hnf]

@@ -1,5 +1,5 @@
 From HB Require Import structures.
-From mathcomp Require Import all_ssreflect.
+From mathcomp Require Import all_boot.
 From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import name structures.
 From nominal.support Require Import basic.
@@ -22,8 +22,8 @@ Definition name_names n := fset1 n.
 
 Lemma name_namesP n : minsupp n (name_names n).
 Proof.
-apply: finsupp_lb2_minsupp.
-- by move=> s; rewrite fdisjoints1 mem_suppN => /eqP.
+apply: supp_lb2_minsupp.
+- by move=> s; rewrite fdisjoints1 mem_finsuppN => /eqP.
 - move=> n1 n2 /fset1P <-{n}; rewrite in_fset1 eq_sym => <-.
   exact/eqP/fperm2L.
 Qed.

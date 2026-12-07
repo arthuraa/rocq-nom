@@ -1,4 +1,4 @@
-From Coq Require Import Ascii String.
+From Stdlib Require Import Ascii String.
 
 From HB Require Import structures.
 
@@ -37,15 +37,15 @@ Implicit Types (s : {fperm name}) (x y z : T) (N : {fset name}).
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
-Definition finsupp x N :=
-  forall s, supp s :#: N -> rename s x = x.
+Definition supp x N :=
+  forall s, finsupp s `#` N -> rename s x = x.
 
-Definition finsupp_lb x N :=
-  forall N', finsupp x N' -> N :<=: N'.
+Definition supp_lb x N :=
+  forall N', supp x N' -> N `<=` N'.
 
-Definition minsupp x N := finsupp x N /\ finsupp_lb x N.
+Definition minsupp x N := supp x N /\ supp_lb x N.
 
-Lemma minsupp0 x : finsupp x fset0 -> minsupp x fset0.
+Lemma minsupp0 x : supp x fset0 -> minsupp x fset0.
 Proof. by move=> ?; split => // N _; rewrite fsub0set. Qed.
 
 End PreRenamingDefs.
@@ -63,7 +63,7 @@ HB.structure Definition RenamingOrd :=
   {T of Renaming T & Ord.Ord T}.
 
 HB.mixin Record Renaming_isNominal T of Renaming T := {
-  nominalP : forall x : T, exists N, finsupp x N;
+  nominalP : forall x : T, exists N, supp x N;
 }.
 
 #[short(type="nominalType")]
@@ -72,14 +72,14 @@ HB.structure Definition Nominal :=
 
 HB.factory Record isNominal T of hasRenaming T := {
   renameA : ren_associative T;
-  nominalP : forall x : T, exists N, finsupp x N;
+  nominalP : forall x : T, exists N, supp x N;
 }.
 
 HB.builders Context T of isNominal T.
 
 Lemma rename1 : ren_left_id T.
 Proof.
-by move=> x; have [N ->] := nominalP x; rewrite // supp1 fdisjoint0s.
+by move=> x; have [N ->] := nominalP x; rewrite // finsupp1 fdisjoint0s.
 Qed.
 
 HB.instance Definition _ :=
@@ -115,7 +115,7 @@ HB.factory Record isDecNominal T of hasRenaming T := {
 
 HB.builders Context T of isDecNominal T.
 
-Lemma nominalP (x : T) : exists N, finsupp x N.
+Lemma nominalP (x : T) : exists N, supp x N.
 Proof. by exists (names x); case: (namesP x). Qed.
 
 Implicit Types x : T.

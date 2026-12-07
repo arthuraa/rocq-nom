@@ -1,4 +1,4 @@
-From Coq Require Import Ascii String.
+From Stdlib Require Import Ascii String.
 
 From HB Require Import structures.
 
@@ -57,9 +57,9 @@ Section SumNominalType.
 
 Variable T S : nominalType.
 
-Lemma sum_rename_nominalP (x : T + S) : exists N, finsupp x N.
+Lemma sum_rename_nominalP (x : T + S) : exists N, supp x N.
 Proof.
-by case: x => x; apply: app_has_finsupp_eqv; apply: nominalP.
+by case: x => x; apply: app_has_supp_eqv; apply: nominalP.
 Qed.
 
 #[hnf]

@@ -96,9 +96,9 @@ Local Open Scope fperm_scope.
 Variable T : nominalType.
 Implicit Type (xs : seq T).
 
-Lemma seq_renameP xs : exists N, finsupp xs N.
+Lemma seq_renameP xs : exists N, supp xs N.
 elim: xs => [|x xs IH]; first by exists fset0.
-apply: app_has_finsupp2_eqv => //; exact: nominalP.
+apply: app_has_supp2_eqv => //; exact: nominalP.
 Qed.
 
 #[hnf]
@@ -141,7 +141,7 @@ rewrite {1}/names /= /seq_names; elim: xs=> [|x xs IH].
 by rewrite big_cons IH.
 Qed.
 
-Lemma namess1 x xs : names (x :: xs) = names x :|: names xs.
+Lemma namess1 x xs : names (x :: xs) = names x `|` names xs.
 Proof. by rewrite 2!namessE. Qed.
 
 End SeqDecNominalType.

@@ -29,12 +29,12 @@ Open Scope fperm_scope.
 
 Record fs_like : Type := FsLike {
   flval :> {fset name} -> Prop;
-  flvalS : forall N1 N2 : {fset name}, N1 :<=: N2 -> flval N1 -> flval N2;
+  flvalS : forall N1 N2 : {fset name}, N1 `<=` N2 -> flval N1 -> flval N2;
   flval_ex : exists N, flval N;
 }.
 
 Definition mk (T : nominalType) (x : T) :=
-  @FsLike (finsupp x) (@finsuppS _ x) (nominalP x).
+  @FsLike (supp x) (@suppS _ x) (nominalP x).
 
 Definition fs_like_True :=
   @FsLike (fun _ => True) (fun _ _ _ H => H) ltac:(by exists fset0).
@@ -42,13 +42,13 @@ Definition fs_like_True :=
 Definition fs_like_and_def (P Q : fs_like) N := P N /\ Q N.
 
 Lemma fs_like_and_subproof1 P Q N1 N2 :
-  N1 :<=: N2 -> fs_like_and_def P Q N1 -> fs_like_and_def P Q N2.
+  N1 `<=` N2 -> fs_like_and_def P Q N1 -> fs_like_and_def P Q N2.
 Proof. move=> N1N2 [H1 H2]; split; exact: (flvalS N1N2). Qed.
 
 Lemma fs_like_and_subproof2 P Q : exists N, fs_like_and_def P Q N.
 Proof.
 have [N1 PN1] := flval_ex P; have [N2 QN2] := flval_ex Q.
-exists (N1 :|: N2); split.
+exists (N1 `|` N2); split.
 - exact: (flvalS (fsubsetUl N1 N2)).
 - exact: (flvalS (fsubsetUr N1 N2)).
 Qed.
@@ -79,7 +79,7 @@ Ltac destruct_ands H :=
   | True => clear H
   end.
 
-Ltac collect_finsupps_aux Ps k :=
+Ltac collect_supps_aux Ps k :=
   lazymatch goal with
   | [ |- BLOCK -> _ ] =>
       intros _;
@@ -93,16 +93,16 @@ Ltac collect_finsupps_aux Ps k :=
       intros x;
       first [
           let Ps' := constr:(CommonSupport.mk x :: Ps) in
-          first [ collect_finsupps_aux Ps' k | fail 2 ]
-        | collect_finsupps_aux Ps k ]
+          first [ collect_supps_aux Ps' k | fail 2 ]
+        | collect_supps_aux Ps k ]
   end.
 
-Ltac collect_finsupps k :=
+Ltac collect_supps k :=
   generalize (I : BLOCK);
   repeat match goal with
   | [ H : _ |- _ ] => revert H
   end;
-  collect_finsupps_aux constr:(Nil CommonSupport.fs_like) k.
+  collect_supps_aux constr:(Nil CommonSupport.fs_like) k.
 
 Ltac maybe_solve flag t :=
   tryif (guard flag = 1) then solve [t]
@@ -171,9 +171,9 @@ with simpl_rename_eq_eqvar strict debug :=
 with simpl_rename_eq_inner strict debug :=
   trace debug ltac:(idtac "simpl_rename_eq_inner");
   lazymatch goal with
-  | [ Nx : finsupp ?x ?N,
+  | [ Nx : supp ?x ?N,
       (* Watch out for the coercion from fperm to ffun *)
-      s_N : is_true (supp (_ ?s) :#: ?N)%fset
+      s_N : is_true (finsupp (_ ?s) `#` ?N)%fset
       |- rename ?s ?x = ?x ] =>
       exact (Nx s s_N)
   | [ |- rename _ _ = rename _ _ ] =>
@@ -197,18 +197,18 @@ with simpl_rename_eq strict debug :=
 
 Ltac solve_rename_eq := simpl_rename_eq ltac:(1) ltac:(0).
 
-Ltac simpl_finsupp strict debug :=
-  collect_finsupps ltac:(fun N =>
+Ltac simpl_supp strict debug :=
+  collect_supps ltac:(fun N =>
     rewrite /HasFinSupp;
     match goal with
-    | [ |- exists N', finsupp ?x N' ] =>
+    | [ |- exists N', supp ?x N' ] =>
         let s := fresh "s" in
         let s_N := fresh "s_N" in
         exists N; intros s s_N; simpl_rename_eq strict debug
     end
   ).
 
-Ltac solve_finsupp := simpl_finsupp ltac:(1) ltac:(0).
+Ltac solve_supp := simpl_supp ltac:(1) ltac:(0).
 
 Ltac simpl_equivariant strict debug :=
   let s := fresh "s" in
@@ -221,68 +221,68 @@ Ltac solve_equivariant := simpl_equivariant ltac:(1) ltac:(0).
 Module Solver.
 
 Lemma start {T : renamingType} (x : T) N :
-  finsupp (fun _ : unit => x) N ->
-  finsupp x N.
+  supp (fun _ : unit => x) N ->
+  supp x N.
 Proof.
 move=> fs s dis; move/(_ s dis) in fs.
 by rewrite -[x]/((fun=> x) tt) -rename_funE fs.
 Qed.
 
 Lemma const_fs {T S : renamingType} (x : S) N :
-  finsupp x N ->
-  finsupp (fun _ : T => x) N.
+  supp x N ->
+  supp (fun _ : T => x) N.
 Proof.
 by move=> fs s dis; apply/funER => _; rewrite fs.
 Qed.
 
 Lemma curry_fs {T S R : renamingType} (f : T -> S -> R) N :
-  finsupp (fun p => f p.1 p.2) N ->
-  finsupp f N.
+  supp (fun p => f p.1 p.2) N ->
+  supp f N.
 Proof.
 move=> fs s dis; apply/funER=> x; apply/funER=> y.
 by rewrite -[f x y]/((fun p => f p.1 p.2) (x, y)) -rename_funE fs.
 Qed.
 
 Lemma app_fs {T S R : renamingType} (f : T -> S -> R) (g : T -> S) N :
-  finsupp (fun x => f x) N ->
-  finsupp g N ->
-  finsupp (fun x => f x (g x)) N.
+  supp (fun x => f x) N ->
+  supp g N ->
+  supp (fun x => f x (g x)) N.
 Proof.
 move=> fs_f fs_g s dis; apply/funER=> x.
 by rewrite -!rename_funE fs_f // fs_g //.
 Qed.
 
-Lemma id_fs {T : renamingType} N : finsupp (fun x : T => x) N.
+Lemma id_fs {T : renamingType} N : supp (fun x : T => x) N.
 Proof. by move=> s _; apply/funER. Qed.
 
 Lemma eqvar_fs {T S : renamingType} (x : S) N :
   Equivariant x ->
-  finsupp (fun _ : T => x) N.
+  supp (fun _ : T => x) N.
 Proof.
 move=> eqv_x; apply: const_fs.
-by apply: finsuppS eqv_x; rewrite fsub0set.
+by apply: suppS eqv_x; rewrite fsub0set.
 Qed.
 
 End Solver.
 
 Ltac ensure_fun :=
   lazymatch goal with
-  | [ |- finsupp (fun _ : _ => _) _ ] => idtac
-  | [ |- finsupp _ _ ] => apply: Solver.start
+  | [ |- supp (fun _ : _ => _) _ ] => idtac
+  | [ |- supp _ _ ] => apply: Solver.start
   end.
 
-Ltac solve_finsupp' :=
+Ltac solve_supp' :=
   ensure_fun;
   repeat (simpl; lazymatch goal with
-  | [ H : finsupp ?x ?N |- finsupp (fun _ => ?x) ?N ] =>
+  | [ H : supp ?x ?N |- supp (fun _ => ?x) ?N ] =>
       exact (Solver.const_fs H)
-  | [ |- finsupp (fun x => x) ?N ] =>
+  | [ |- supp (fun x => x) ?N ] =>
       apply Solver.id_fs
-  | [ |- finsupp (fun x y => _) ?N ] =>
+  | [ |- supp (fun x y => _) ?N ] =>
       apply Solver.curry_fs
-  | [ |- finsupp (fun _ : ?T => ?X) ?N ] =>
+  | [ |- supp (fun _ : ?T => ?X) ?N ] =>
       apply (Solver.eqvar_fs _)
-  | [ |- finsupp (fun x : ?T => ?F ?X) ?N ] =>
+  | [ |- supp (fun x : ?T => ?F ?X) ?N ] =>
     let F := constr:(fun x : T => F) in
     let X := constr:(fun x : T => X) in
     apply (@Solver.app_fs _ _ _ F X N)
@@ -290,5 +290,5 @@ Ltac solve_finsupp' :=
 
 Ltac solve_equivariant' :=
   match goal with
-  | [ |- Equivariant ?x ] => rewrite /Equivariant; solve_finsupp'
+  | [ |- Equivariant ?x ] => rewrite /Equivariant; solve_supp'
   end.

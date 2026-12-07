@@ -1,4 +1,4 @@
-From Coq Require Import Ascii String.
+From Stdlib Require Import Ascii String.
 
 From HB Require Import structures.
 
@@ -30,10 +30,10 @@ Open Scope fperm_scope.
 
 Implicit Types (s : {fperm name}) (x : S).
 
-Lemma nominalP (x : S) : exists N, finsupp x N.
+Lemma nominalP (x : S) : exists N, supp x N.
 Proof.
 have [N NP] := nominalP (f x); exists N.
-have ? := f_eqv; rewrite finsupp_eqv_inj // in NP; exact: f_inj.
+have ? := f_eqv; rewrite supp_eqv_inj // in NP; exact: f_inj.
 Qed.
 
 HB.instance Definition _ := Renaming_isNominal.Build S nominalP.
@@ -50,10 +50,10 @@ HB.factory Record CanIsNominal S of Renaming S := {
 
 HB.builders Context S & CanIsNominal S.
 
-Lemma nominalP (x : S) : exists N, finsupp x N.
+Lemma nominalP (x : S) : exists N, supp x N.
 Proof.
 have [N NP] := nominalP (g x); exists N; rewrite -[x]gK.
-exact: (app_finsupp_eqv f_eqv).
+exact: (app_supp_eqv f_eqv).
 Qed.
 
 HB.instance Definition _ := Renaming_isNominal.Build S nominalP.
