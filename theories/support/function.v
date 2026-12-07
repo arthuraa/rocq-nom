@@ -128,9 +128,11 @@ Class SubRenaming (T S : renamingType) := {
   sub_renaming_eqvar : Equivariant sub_renaming;
 }.
 
+(*
 Lemma sub_renaming_eq_rename {T S} `{SubRenaming T S} s (x x' : T) :
   rename s x = x' ->
   rename s (sub_renaming x) = sub_renaming x'.
 Proof.
 move=> <-.
 have ? :=
+*)

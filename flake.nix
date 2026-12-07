@@ -26,7 +26,7 @@
         # module parameters provide easy access to attributes of the same
         # system.
 
-        packages.default = pkgs.coqPackages.coq-nom;
+        packages.default = pkgs.rocqPackages.rocq-nom;
       };
       flake = {
         # The usual flake attributes can be defined here, including system-
@@ -34,13 +34,14 @@
         # those are more easily expressed in perSystem.
 
         overlays.default = final: prev: {
-          coqPackages = prev.coqPackages.overrideScope (final: prev: {
-            coq-nom = prev.mkCoqDerivation {
-              pname = "coq-nom";
+          rocqPackages = prev.rocqPackages.overrideScope (final: prev: {
+            rocq-nom = prev.mkRocqDerivation {
+              pname = "rocq-nom";
               defaultVersion = "dev";
               release.dev.src = ./.;
               propagatedBuildInputs = [
-                final.coq
+                final.rocq-core
+                final.stdlib
                 final.mathcomp.ssreflect
                 final.deriving
                 final.extructures

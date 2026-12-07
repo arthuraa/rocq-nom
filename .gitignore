@@ -6,6 +6,7 @@
 *.vos
 *.aux
 .coq-native/
-CoqMakefile
-CoqMakefile.bak
-CoqMakefile.conf
+.rocq-native/
+RocqMakefile
+RocqMakefile.bak
+RocqMakefile.conf
