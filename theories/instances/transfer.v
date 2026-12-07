@@ -10,7 +10,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import function.
-From nominal.support Require Import basic function.
+From nominal.support Require Import basic function infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.

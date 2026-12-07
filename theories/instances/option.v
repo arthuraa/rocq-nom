@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial function.
-From nominal.support Require Import basic function.
+From nominal.support Require Import basic function infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -40,24 +40,24 @@ HB.instance Definition _ :=
   isRenaming.Build (option T) option_rename1 option_renameA.
 
 Global Instance Some_eqvar : Equivariant (@Some T).
-Proof. exact/eqvarIf. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance None_eqvar : Equivariant (@None T).
-Proof. by []. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance isSome_eqvar : Equivariant (@isSome T).
-Proof. by apply/eqvarIf => s [?|]. Qed.
+Proof. solve_equivariant. Qed.
 
 End OptionRenamingType.
 
 Global Instance obind_eqvar (T S : renamingType) : Equivariant (@obind T S).
-Proof. by apply/eqvarIf2 => s f [x|] //=; rewrite rename_funE. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance oapp_eqvar (T S : renamingType) : Equivariant (@oapp T S).
-Proof. by apply/eqvarIf3 => s f x [a|] //=; rewrite rename_funE. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance omap_eqvar (T S : renamingType) : Equivariant (@omap T S).
-Proof. by apply/eqvarIf2 => s f [a|] //=; rewrite rename_funE. Qed.
+Proof. solve_equivariant. Qed.
 
 #[hnf]
 HB.instance Definition _ (T : renamingOrdType) :=

@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import function.
-From nominal.support Require Import basic function.
+From nominal.support Require Import basic function infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -77,7 +77,7 @@ HB.instance Definition _ :=
 
 #[global]
 Instance fsfun_val_eqvar : Equivariant fsfun_val.
-Proof. by apply/eqvarIf => /= s fs_f. Qed.
+Proof. solve_equivariant. Qed.
 
 Lemma rename_fsfunE s fs_f x : rename s fs_f (rename s x) = rename s (fs_f x).
 Proof. exact: rename_funE. Qed.
@@ -97,3 +97,40 @@ Notation "{ 'fsfun' T }" :=
   (at level 0, format "{ 'fsfun'  T }")
   : form_scope.
 
+(** * Inference support *)
+
+#[export]
+Instance fsfun_val_eqvar_inj (T S : renamingType) :
+  EqvarInj (@fsfun_val T S).
+Proof. split; [exact: fsfun_val_inj|exact: fsfun_val_eqvar]. Qed.
+
+(** ** Notations for finitely supported and equivariant functions *)
+
+(** These constructors use the expected type to infer the type of the
+    function, so that the types of binders in [fun[fs] x => e] can be inferred
+    from the context. *)
+
+Definition mkfsfun (T S : renamingType) (f : T -> S) (fsf : HasFinSupp f) :
+  {fsfun T -> S} :=
+  FSFun fsf.
+
+Arguments mkfsfun {T S} & f {fsf}.
+
+Definition eqfun (T S : renamingType) (f : T -> S) (eqf : Equivariant f) :
+  {fsfun T -> S} :=
+  FSFun (eqvar_hasfinsupp eqf).
+
+Arguments eqfun {T S} & f {eqf}.
+
+#[export]
+Instance eqfun_eqvar (T S : renamingType) (f : T -> S) (eqf : Equivariant f) :
+  Equivariant (@eqfun T S f eqf).
+Proof. solve_equivariant. Qed.
+
+Notation "'fun[fs]' x .. y => e" :=
+  (@mkfsfun _ _ (fun x => .. (@mkfsfun _ _ (fun y => e) _) ..) _)
+  (at level 200, x binder, y binder, right associativity).
+
+Notation "'fun[eq]' x => e" :=
+  (@eqfun _ _ (fun x => e) _)
+  (at level 200, x binder, right associativity).

@@ -13,7 +13,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import axioms name structures bound.
 From nominal.instances Require Import trivial name function prod option fsfun mem.
 From nominal.instances Require Import sub fset.
-From nominal.support Require Import basic function solver.
+From nominal.support Require Import basic function infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -88,7 +88,7 @@ Implicit Types (N : {fset name}) (x : T).
 Definition thide N x := x.
 
 Instance thide_eqvar : Equivariant thide.
-Proof. rewrite /thide; solve_equivariant. Qed.
+Proof. solve_equivariant. Qed.
 
 Lemma thideI N x : thide N x = thide (N `&` names x) x.
 Proof. by []. Qed.
@@ -148,7 +148,7 @@ Definition option_hide A := @omap T _ (hide A).
 
 #[local]
 Instance option_hide_eqvar : Equivariant option_hide.
-Proof. rewrite /option_hide; solve_equivariant. Qed.
+Proof. solve_equivariant. Qed.
 
 Lemma option_hideI A ox :
   option_hide A ox = option_hide (A `&` names ox) ox.
@@ -206,10 +206,7 @@ Definition PreRestr A x :=
 Arguments PreRestr : simpl never.
 
 Instance PreRestr_eqvar : Equivariant PreRestr.
-Proof.
-rewrite /PreRestr; apply/eqvarIf2 => s /= A x.
-apply/val_inj; congr pair; solve_rename_eq.
-Qed.
+Proof. solve_equivariant. Qed.
 
 Definition prerestr_op (p : prerestr) := (val p).1.
 
@@ -217,7 +214,7 @@ Lemma prerestr_opE A x : prerestr_op (PreRestr A x) = A `&` names x.
 Proof. by []. Qed.
 
 Global Instance prerestr_op_eqvar : Equivariant prerestr_op.
-Proof. rewrite /prerestr_op; solve_equivariant. Qed.
+Proof. solve_equivariant. Qed.
 
 Record restr := Restr_ {bound_of_restr : {bound prerestr_op}}.
 Definition restr_of of phant T := restr.
@@ -378,9 +375,7 @@ Variable S : restrType.
 Variable f : {fsfun T -> S}.
 
 Definition g : {fsfun prerestr -> S} :=
-  @FSFun _ _
-    (fun (px : prerestr) => hide (val px).1 (f (val px).2))
-    ltac:(solve_supp).
+  fun[fs] px => hide (val px).1 (f (val px).2).
 
 Lemma g_binds N px :
   supp g N ->
@@ -597,10 +592,10 @@ Section Iso.
 Variable T : decNominalOrdType.
 
 Definition orestr_body : {fsfun option T -> option {restr T}} :=
-  (@FSFun _ _ (omap (@Restr T fset0)) ltac:(solve_supp)).
+  fun[eq] x => omap (Restr fset0) x.
 
 #[local] Instance orestr_body_eqvar : Equivariant orestr_body.
-Proof. solve_equivariant. Qed.
+Proof. exact _. Qed.
 
 Definition orestr (xx : {restr option T}) : option {restr T} :=
   elimr orestr_body xx.
@@ -621,24 +616,11 @@ Section Mapr.
 Variables T S : decNominalOrdType.
 Implicit Types (x : T) (xx : {restr T}).
 
-Program Definition mapr_body_inner (f : {fsfun T -> S}) : {fsfun T -> {restr S}} :=
-  @FSFun _ _ (fun x => Restr fset0 (f x)) _.
-
-Next Obligation.
-abstract solve_supp.
-Qed.
-
-#[local] Instance mapr_body_inner_eqvar : Equivariant mapr_body_inner.
-Proof. rewrite /mapr_body_inner.
-solve_equivariant.
-
 Definition mapr_body : {fsfun {fsfun T -> S} -> {fsfun T -> {restr S}}} :=
-  @FSFun _ _ mapr_body_inner ltac:(solve_supp).
+  fun[eq] f => fun[fs] x => Restr fset0 (f x).
 
-
-
-fun f => @FSFun _ _ (fun x => Restr fset0 (f x)) ltac:(solve_supp)) ltac:(solve_supp).
-
+#[local] Instance mapr_body_eqvar : Equivariant mapr_body.
+Proof. exact _. Qed.
 
 Definition mapr := bindr A (fun x => Restr (f x)).
 

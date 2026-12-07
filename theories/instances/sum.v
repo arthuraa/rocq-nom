@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import function.
-From nominal.support Require Import basic function.
+From nominal.support Require Import basic function infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -42,10 +42,10 @@ HB.instance Definition _ :=
   isRenaming.Build (T + S)%type sum_rename1 sum_renameA.
 
 Global Instance inl_eqvar : Equivariant (@inl T S).
-Proof. exact/eqvarIf. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance inr_eqvar : Equivariant (@inr T S).
-Proof. exact/eqvarIf. Qed.
+Proof. solve_equivariant. Qed.
 
 End SumRenamingType.
 

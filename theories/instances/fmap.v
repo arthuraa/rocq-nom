@@ -13,7 +13,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial name function mem prod option.
 From nominal.instances Require Import seq transfer fset.
-From nominal.support Require Import basic function more solver.
+From nominal.support Require Import basic function more infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -177,7 +177,7 @@ Definition fmap_names m :=
   names (domm m) `|` names ((fun x => names (m x)) @` domm m).
 
 Local Instance fmap_names_eqvar : Equivariant fmap_names.
-Proof. by rewrite /fmap_names; solve_equivariant'. Qed.
+Proof. solve_equivariant. Qed.
 
 Lemma fmap_namesP m : minsupp m (fmap_names m).
 Proof.
@@ -281,6 +281,6 @@ Qed.
 (* FIXME: Inference of Equivariant breaks if we change the types to be
    decNominalOrdType *)
 Global Instance currym_eqvar T S R : Equivariant (@currym T S R).
-Proof. rewrite /currym; solve_equivariant'. Qed.
+Proof. solve_equivariant. Qed.
 
 End MoreFmap.

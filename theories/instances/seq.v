@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial function prod mem option.
-From nominal.support Require Import basic function solver more.
+From nominal.support Require Import basic function infer more.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -48,10 +48,10 @@ HB.instance Definition _ :=
   isRenaming.Build (seq T) seq_rename1 seq_renameA.
 
 Global Instance nil_eqvar : Equivariant (@nil T).
-Proof. by []. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance cons_eqvar : Equivariant (@cons T).
-Proof. by apply/eqvarIf2. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance nth_eqvar : Equivariant (@nth T).
 Proof.
@@ -67,10 +67,10 @@ Global Instance size_eqvar : Equivariant (@size T).
 Proof. by apply/eqvarIf=> s xs; rewrite renamesE size_map. Qed.
 
 Global Instance ncons_eqvar : Equivariant (@ncons T).
-Proof. rewrite /ncons; solve_equivariant'. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance nseq_eqvar: Equivariant (@nseq T).
-Proof. rewrite /nseq; solve_equivariant'. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance take_eqvar : Equivariant (@take T).
 Proof.

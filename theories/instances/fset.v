@@ -13,7 +13,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial name function mem prod seq.
 From nominal.instances Require Import transfer.
-From nominal.support Require Import basic function more solver.
+From nominal.support Require Import basic function more infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -80,14 +80,10 @@ by rewrite !(mem_imfset_can _ _ (renameK s) (renameKV s), in_fsetD).
 Qed.
 
 Global Instance fsubset_eqvar : Equivariant (@fsubset T).
-Proof.
-apply/eqvarIf2 => s X Y.
-apply/idP/idP; first exact: imfsetS.
-rewrite -{2}(renameK s X) -{2}(renameK s Y); exact: imfsetS.
-Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance fdisjoint_eqvar : Equivariant (@fdisjoint T).
-Proof. rewrite /fdisjoint; solve_equivariant. Qed.
+Proof. solve_equivariant. Qed.
 
 Global Instance mem_fset_eqvar : Equivariant (@mem _ (fset_predType T)).
 Proof.

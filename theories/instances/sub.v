@@ -10,7 +10,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial function.
-From nominal.support Require Import basic function.
+From nominal.support Require Import basic function infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -67,6 +67,11 @@ HB.instance Definition _ :=
 HB.end.
 
 Global Existing Instance val_eqvar.
+
+#[export]
+Instance val_eqvar_inj (T : renamingType) (P : pred T)
+  (S : subRenamingType P) : EqvarInj (fun x : S => val x).
+Proof. split; [exact: val_inj|exact: val_eqvar]. Qed.
 
 Section SubRenamingTheory.
 

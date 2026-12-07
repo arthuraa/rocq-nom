@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial function.
-From nominal.support Require Import basic.
+From nominal.support Require Import basic infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -41,10 +41,7 @@ HB.instance Definition _ :=
   isRenaming.Build (mem_pred T) rename_mem_pred1 rename_mem_predA.
 
 Global Instance in_mem_eqvar : Equivariant (@in_mem T).
-Proof.
-apply/eqvarIf2 => /= s x [p] /=; rewrite /in_mem /= /in_mem /=.
-by rewrite rename_funE.
-Qed.
+Proof. solve_equivariant. Qed.
 
 Lemma memER s (p q : mem_pred T) :
   (forall x, in_mem x p = in_mem (rename s x) q) ->

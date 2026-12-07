@@ -11,7 +11,7 @@ From deriving Require Import deriving.
 From extructures Require Import ord fset fmap fperm.
 
 From nominal Require Import axioms name structures.
-From nominal.support Require Import basic function.
+From nominal.support Require Import basic function infer.
 From nominal.instances Require Import function.
 
 Set Implicit Arguments.
@@ -47,15 +47,15 @@ HB.instance Definition _ :=
 
 #[global]
 Instance pair_equivariant : Equivariant (@pair T S).
-Proof. by apply/eqvarIf2. Qed.
+Proof. solve_equivariant. Qed.
 
 #[global]
 Instance fst_equivariant : Equivariant (@fst T S).
-Proof. by apply/eqvarIf=> s []. Qed.
+Proof. solve_equivariant. Qed.
 
 #[global]
 Instance snd_equivariant : Equivariant (@snd T S).
-Proof. by apply/eqvarIf=> s []. Qed.
+Proof. solve_equivariant. Qed.
 
 End ProdRenamingType.
 

@@ -121,18 +121,3 @@ Global Instance app_eqvar {T S : renamingType} (f : T -> S) (x : T) :
   Equivariant x ->
   Equivariant (f x).
 Proof. apply: app_supp_eqv. Qed.
-
-Class SubRenaming (T S : renamingType) := {
-  sub_renaming : T -> S;
-  sub_renaming_inj : injective sub_renaming;
-  sub_renaming_eqvar : Equivariant sub_renaming;
-}.
-
-(*
-Lemma sub_renaming_eq_rename {T S} `{SubRenaming T S} s (x x' : T) :
-  rename s x = x' ->
-  rename s (sub_renaming x) = sub_renaming x'.
-Proof.
-move=> <-.
-have ? :=
-*)

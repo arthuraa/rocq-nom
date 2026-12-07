@@ -2,7 +2,7 @@ From HB Require Import structures.
 From mathcomp Require Import all_boot.
 From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import name structures.
-From nominal.support Require Import basic.
+From nominal.support Require Import basic infer.
 
 Section NameNominal.
 
