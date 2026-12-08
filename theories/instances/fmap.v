@@ -123,10 +123,8 @@ Qed.
 
 End FMapRenamingType.
 
-#[hnf]
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on (FMap.fmap_type T S).
-#[hnf]
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on {fmap T -> S}.
 
@@ -157,10 +155,8 @@ HB.instance Definition _ :=
 
 End FMapNominalType.
 
-#[hnf]
 HB.instance Definition _ (T S : nominalOrdType) :=
   Nominal.on (FMap.fmap_type T S).
-#[hnf]
 HB.instance Definition _ (T S : nominalOrdType) :=
   Nominal.on {fmap T -> S}.
 
@@ -258,6 +254,11 @@ by congr names; apply/eq_in_imfset => x x_ks; rewrite mkfmapfE x_ks.
 Qed.
 
 End FMapDecNominalOrdType.
+
+HB.instance Definition _ (T S : decNominalOrdType) :=
+  DecNominal.on (FMap.fmap_type T S).
+HB.instance Definition _ (T S : decNominalOrdType) :=
+  DecNominal.on {fmap T -> S}.
 
 Section MoreFmap.
 

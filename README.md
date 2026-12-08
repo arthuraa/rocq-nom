@@ -1,5 +1,7 @@
 # Rocq Nominal
 
+[![CI](https://github.com/arthuraa/rocq-nom/actions/workflows/nix-github-actions.yml/badge.svg)](https://github.com/arthuraa/rocq-nom/actions/workflows/nix-github-actions.yml)
+
 `nominal`: a theory of [nominal sets][1] with computable support, including
 name restriction and [binding operators][2].
 

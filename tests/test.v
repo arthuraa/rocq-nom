@@ -9,7 +9,7 @@ From mathcomp Require Import
 
 From deriving Require Import deriving.
 
-From extructures Require Import ord fset fperm.
+From extructures Require Import ord fset fmap fperm.
 
 From nominal Require Import nominal.
 
@@ -188,3 +188,32 @@ have fs : supp (fun[fs] n : name => Restr fset0 (Lam n (Var n))) fset0.
   solve_supp.
 by rewrite (newE fs (_ : m \notin fset0)) ?in_fset0 //= hiderE fsetU0.
 Qed.
+
+(** * Finite maps *)
+
+(** Maps between [decNominalOrdType]s are [decNominalOrdType]s, so they can
+    be nested and used as keys. *)
+
+Check ({fmap term -> name} : decNominalOrdType).
+Check ({fmap {fmap name -> term} -> {fset name}} : decNominalOrdType).
+
+Definition env_bind (e : {fmap name -> term}) n := setm e n (Var n).
+
+Instance env_bind_eqvar : Equivariant env_bind.
+Proof. solve_equivariant. Qed.
+
+Lemma env_lookup_supp (e : {fmap {fmap name -> term} -> term}) k :
+  supp (e k) (names e `|` names k).
+Proof. solve_supp. Qed.
+
+Lemma names_env_bind (e : {fmap name -> term}) n :
+  names (env_bind e n) `<=` names e `|` names n.
+Proof. by apply/names_fsubsetP; solve_supp. Qed.
+
+(** Regression test: this used to take ~25s because the instances for
+    [T * S] were declared with [#[hnf]], which unfolded the derived order on
+    pairs into a huge term that had to be unified with the original one. *)
+
+Instance domm_pair_eqvar :
+  Equivariant (fun m : {fmap name * nat -> nat} => domm m).
+Proof. solve_equivariant. Qed.

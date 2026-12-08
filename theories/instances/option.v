@@ -59,7 +59,6 @@ Proof. solve_equivariant. Qed.
 Global Instance omap_eqvar (T S : renamingType) : Equivariant (@omap T S).
 Proof. solve_equivariant. Qed.
 
-#[hnf]
 HB.instance Definition _ (T : renamingOrdType) :=
   Renaming.on (option T).
 
@@ -80,7 +79,6 @@ HB.instance Definition _ :=
 
 End OptionNominalType.
 
-#[hnf]
 HB.instance Definition _ (T : nominalOrdType) :=
   Nominal.on (option T).
 
@@ -106,7 +104,6 @@ HB.instance Definition _ :=
 
 End OptionDecNominalType.
 
-#[hnf]
 HB.instance Definition _ (T : decNominalOrdType) :=
   DecNominal.on (option T).
 
@@ -122,6 +119,5 @@ HB.instance Definition _ :=
 
 End OptionTrivialNominalType.
 
-#[hnf]
 HB.instance Definition _ (T : trivialNominalOrdType) :=
   TrivialNominal.on (option T).
