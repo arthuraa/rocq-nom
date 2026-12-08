@@ -60,8 +60,9 @@
           rocqPackages = prev.rocqPackages_9_2.overrideScope (final: prev: {
             rocq-nom = prev.mkRocqDerivation {
               pname = "rocq-nom";
-              defaultVersion = "dev";
-              release.dev.src = ./.;
+              # A path as the version builds from this source tree; no release
+              # (and hence no hash) is needed.
+              version = ./.;
               propagatedBuildInputs = [
                 final.rocq-core
                 final.stdlib
