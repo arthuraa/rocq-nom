@@ -222,3 +222,20 @@ Proof. solve_equivariant. Qed.
 
 Lemma eq_term_eqvar : Equivariant (fun t1 t2 : term => t1 = t2).
 Proof. solve_equivariant. Qed.
+
+(** [pliftr2] takes curried relations between possibly different types. *)
+
+Lemma pliftr2_eq_refl (rx : restr term) :
+  pliftr2 (fun[fs] t1 : term => fun[fs] t2 : term => t1 = t2) rx rx.
+Proof.
+case/(restrP fset0): rx => A t _ _.
+by apply: (@pliftr2_intro _ _ fset0); [solve_supp|exact: fdisjoint0s|].
+Qed.
+
+Lemma pliftr2_het (rx1 : restr term) (rx2 : restr name) :
+  pliftr2 (fun[fs] t : term => fun[fs] n : name => t = Var n) rx1 rx2 ->
+  pliftr2 (fun[fs] n : name => fun[fs] t : term => Var n = t) rx2 rx1.
+Proof.
+case/(pliftr2P fset0) => A [t [n [_ -> -> e]]].
+by apply: (@pliftr2_intro _ _ fset0); [solve_supp|exact: fdisjoint0s|].
+Qed.
