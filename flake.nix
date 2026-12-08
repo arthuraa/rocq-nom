@@ -27,6 +27,11 @@
         # system.
 
         packages.default = pkgs.rocqPackages.rocq-nom;
+
+        # Build the library and compile the regression tests in tests/.
+        checks.default = pkgs.rocqPackages.rocq-nom.overrideAttrs (old: {
+          doCheck = true;
+        });
       };
       flake = {
         # The usual flake attributes can be defined here, including system-

@@ -1,0 +1,190 @@
+(** Regression tests for the derivation machinery and the inference of
+    equivariance and finite support.  This file is not part of the library
+    build; it is compiled by [make check] and by [nix flake check]. *)
+
+From HB Require Import structures.
+
+From mathcomp Require Import
+  ssreflect ssrfun ssrbool ssrnat eqtype seq choice.
+
+From deriving Require Import deriving.
+
+From extructures Require Import ord fset fperm.
+
+From nominal Require Import axioms name structures bound nominal deriving.
+From nominal.instances Require Import trivial name function prod option seq
+  fsfun fset.
+From nominal.support Require Import basic function infer.
+
+Set Implicit Arguments.
+Unset Strict Implicit.
+Unset Printing Implicit Defensive.
+
+Local Open Scope fset_scope.
+
+(** * Deriving *)
+
+(** A syntax with names, nested data and non-nominal arguments. *)
+
+Inductive term :=
+| Var of name
+| App of term & term
+| Lam of name & term
+| Lit of nat
+| Tup of seq name.
+
+Definition term_indDef := [indDef for term_rect].
+Canonical term_indType := IndType term term_indDef.
+
+Definition term_hasDecEq := [derive hasDecEq for term].
+HB.instance Definition _ := term_hasDecEq.
+Definition term_hasChoice := [derive hasChoice for term].
+HB.instance Definition _ := term_hasChoice.
+Definition term_hasOrd := [derive hasOrd for term].
+HB.instance Definition _ := term_hasOrd.
+Definition term_hasIndDecNominal := [derive hasIndDecNominal for term].
+HB.instance Definition _ := term_hasIndDecNominal.
+
+Check (term : decNominalOrdType).
+
+(** The derived operations compute structurally. *)
+
+Lemma renametE s n t : rename s (Lam n t) = Lam (rename s n) (rename s t).
+Proof. by []. Qed.
+
+Lemma namestE n t : names (Lam n t) = names n `|` (names t `|` fset0).
+Proof. by []. Qed.
+
+Lemma names_example n m : n \in names (App (Var m) (Lam n (Lit 0))).
+Proof. by rewrite /= !in_fsetU !namesnE !in_fset1 eqxx !orbT. Qed.
+
+Lemma names_Var n : names (Var n) = fset1 n.
+Proof. by rewrite (_ : names (Var n) = names n `|` fset0) // namesnE fsetU0. Qed.
+
+Lemma names_Lit k : names (Lit k) = fset0.
+Proof. by rewrite (_ : names (Lit k) = names k `|` fset0) // namesT fsetU0. Qed.
+
+(** Renaming-only derivation. *)
+
+Inductive rterm := RVar of name | RApp of rterm & rterm.
+
+Definition rterm_indDef := [indDef for rterm_rect].
+Canonical rterm_indType := IndType rterm rterm_indDef.
+
+Definition rterm_hasIndRenaming := [derive hasIndRenaming for rterm].
+HB.instance Definition _ := rterm_hasIndRenaming.
+
+Check (rterm : renamingType).
+
+Lemma rename_rterm s n m :
+  rename s (RApp (RVar n) (RVar m)) = RApp (RVar (rename s n)) (RVar (rename s m)).
+Proof. by []. Qed.
+
+(** * Equivariance inference *)
+
+(** Constructors. *)
+
+Instance Var_eqvar : Equivariant Var.
+Proof. solve_equivariant. Qed.
+
+Instance App_eqvar : Equivariant App.
+Proof. solve_equivariant. Qed.
+
+Instance Lam_eqvar : Equivariant Lam.
+Proof. solve_equivariant. Qed.
+
+(** Non-recursive definitions are unfolded automatically. *)
+
+Definition eta (n : name) (t : term) := Lam n (App t (Var n)).
+
+Instance eta_eqvar : Equivariant eta.
+Proof. solve_equivariant. Qed.
+
+Definition is_var (t : term) : option name :=
+  if t is Var n then Some n else None.
+
+Instance is_var_eqvar : Equivariant is_var.
+Proof. solve_equivariant. Qed.
+
+(** Recursive definitions are handled by induction. *)
+
+Fixpoint binders (t : term) : seq name :=
+  match t with
+  | Var _ | Lit _ | Tup _ => [::]
+  | App t1 t2 => binders t1 ++ binders t2
+  | Lam n t => n :: binders t
+  end.
+
+Instance binders_eqvar : Equivariant binders.
+Proof. apply/eqvarIf => s; elim=> //= *; solve_rename_eq. Qed.
+
+Fixpoint size_term (t : term) : nat :=
+  match t with
+  | App t1 t2 => (size_term t1 + size_term t2).+1
+  | Lam _ t => (size_term t).+1
+  | _ => 1
+  end.
+
+Lemma size_term_rename s t : size_term (rename s t) = size_term t.
+Proof. by elim: t => //= [t1 -> t2 ->|n t ->]. Qed.
+
+(** * Finite support inference *)
+
+Lemma eta_supp n : supp (eta n) (names n).
+Proof. solve_supp. Qed.
+
+Lemma pair_supp n m (t : term) :
+  supp (fun u : term => (App (Var n) u, eta m t)) (names n `|` names m `|` names t).
+Proof. solve_supp. Qed.
+
+Lemma has_supp n (f : {fsfun term -> term}) :
+  HasFinSupp (fun t => Lam n (f t)).
+Proof. solve_supp. Qed.
+
+(** Finitely supported and equivariant functions with inferred proofs. *)
+
+Definition app_var (n : name) : {fsfun term -> term} :=
+  fun[fs] t => App (Var n) t.
+
+Definition lam_fun : {fsfun name -> {fsfun term -> term}} :=
+  fun[eq] n => fun[fs] t => Lam n t.
+
+Lemma app_varE n t : app_var n t = App (Var n) t.
+Proof. by []. Qed.
+
+Lemma app_var_supp n : supp (app_var n) (names n).
+Proof. solve_supp. Qed.
+
+Lemma lam_fun_eqvar : Equivariant lam_fun.
+Proof. exact _. Qed.
+
+(** * Name restriction *)
+
+Lemma mapr_app_var (n m : name) (t : term) :
+  n != m ->
+  mapr (app_var n) (Restr (fset1 m) t) = Restr (fset1 m) (App (Var n) t).
+Proof.
+move=> nm; rewrite (maprE _ (@app_var_supp n)) //.
+by rewrite namesnE fdisjoint1s in_fset1.
+Qed.
+
+Lemma oexpose_var n : oexpose (Restr (fset1 n) (Var n)) = None.
+Proof. by rewrite oexposeE names_Var fdisjoint1s in_fset1 eqxx. Qed.
+
+Lemma oexpose_lit A k : oexpose (Restr A (Lit k)) = Some (Lit k).
+Proof. by rewrite oexposeE names_Lit fdisjoints0. Qed.
+
+Lemma expose_nat A (k : nat) : expose (Restr A k) = k.
+Proof. exact: exposeE. Qed.
+
+Lemma new_const_term (xx : {restr term}) : new (fun[fs] _ : name => xx) = xx.
+Proof. by rewrite -[RHS](new_const xx); congr new; apply: fsfun_val_inj. Qed.
+
+Lemma new_Lam (m : name) :
+  new (fun[fs] n : name => Restr fset0 (Lam n (Var n))) =
+  Restr (fset1 m) (Lam m (Var m)).
+Proof.
+have fs : supp (fun[fs] n : name => Restr fset0 (Lam n (Var n))) fset0.
+  solve_supp.
+by rewrite (newE fs (_ : m \notin fset0)) ?in_fset0 //= hiderE fsetU0.
+Qed.
