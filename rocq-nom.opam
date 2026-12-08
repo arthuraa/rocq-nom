@@ -1,0 +1,22 @@
+opam-version: "2.0"
+synopsis: "Nominal sets for Rocq"
+description: """
+A theory of nominal sets with computable support, including name restriction,
+binding operators, inference of equivariance and finite support, and
+derivation of nominal structures for inductive types."""
+maintainer: "arthur.aa@gmail.com"
+authors: "Arthur Azevedo de Amorim"
+license: "MIT"
+homepage: "https://github.com/arthuraa/rocq-nom"
+bug-reports: "https://github.com/arthuraa/rocq-nom/issues"
+dev-repo: "git+https://github.com/arthuraa/rocq-nom.git"
+depends: [
+  "rocq-core" {>= "9.0"}
+  "rocq-stdlib"
+  "rocq-mathcomp-ssreflect" {>= "2.4.0"}
+  "coq-deriving" {>= "0.2.3"}
+  "coq-extructures" {>= "0.6.0"}
+]
+build: [make "-j%{jobs}%"]
+run-test: [make "-j%{jobs}%" "check"]
+install: [make "install"]

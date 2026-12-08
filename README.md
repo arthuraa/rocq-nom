@@ -1,7 +1,30 @@
-# Coq Nominal
+# Rocq Nominal
 
-`nominal`: a simple theory of [nominal sets][1] with computable support,
-including the formalization of name restriction and [binding operators][2].
+`nominal`: a theory of [nominal sets][1] with computable support, including
+name restriction and [binding operators][2].
 
   [1]: https://link.springer.com/article/10.1007/s001650200016
   [2]: http://www.sciencedirect.com/science/article/pii/S1571066116300743
+
+## Layout
+
+`From nominal Require Import nominal.` imports everything below.
+
+- `axioms.v`, `name.v`: axioms used by the library and the type of names.
+- `structures.v`: the hierarchy of renaming, nominal, decidable nominal and
+  trivial nominal types (`supp`, `names`, ...).
+- `instances/`: instances for common types, including finitely supported
+  functions (`T -[fs]-> S`) and equivariant functions (`T -[eq]-> S`).
+- `support/`: lemmas about supports and equivariance, and tactics that infer
+  them (`solve_equivariant`, `solve_supp`, `fun[fs]`, `fun[eq]`).
+- `bound.v`: values with bound names (`bound l`).
+- `restr.v`: name restriction (`restrType`, `restr T`, `elimr`, `mapr`) and
+  the freshness quantifier `new`.
+- `deriving.v`: derives nominal instances for inductive types
+  (`[derive hasIndDecNominal for T]`).
+
+## Building
+
+Run `make` to build and `make check` to run the tests in `tests/`.  With Nix,
+`nix develop` provides the dependencies and `nix flake check` builds and
+tests the library.
