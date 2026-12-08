@@ -103,22 +103,39 @@ Definition quot_of_bound b := let: Bound b := b in b.
 #[hnf] HB.instance Definition _ := [Choice of bound by <:].
 #[hnf] HB.instance Definition _ := [Ord of bound by <:].
 
+End Bound.
+
+Arguments bound {T} l {eq_l}.
+
+HB.lock Definition bind {T : decNominalOrdType} {l : T -> {fset name}}
+    {eq_l : Equivariant l} (x : T) : bound l :=
+  Bound (\pi_{eq_quot BoundEq.equivRel eq_l} x)%qT.
+
+HB.lock Definition unbind (T : decNominalOrdType) (l : T -> {fset name})
+    (eq_l : Equivariant l) (D : {fset name}) (bx : bound l) : T :=
+  let x := repr (val bx) in
+  rename (avoid (D `\` (names x `\` l x))%fset (names x)) x.
+
+Section Bound.
+
+Local Open Scope quotient_scope.
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : decNominalOrdType.
+Variable l : T -> {fset name}.
+Hypothesis eq_l : Equivariant l.
+
+Local Abbreviation bound := (@bound T l eq_l).
+Local Abbreviation bind := (@bind T l eq_l).
+Local Abbreviation unbind := (@unbind T l eq_l).
+
 Implicit Types (D : {fset name}) (x : T).
 Implicit Types (bx : bound).
 
-Lemma bind_key : unit. Proof. exact: tt. Qed.
-Definition bind := locked_with bind_key (fun x => Bound (\pi x)).
-
-Lemma unbind_key : unit. Proof. exact: tt. Qed.
-Local Abbreviation unbind_def :=
-  (fun D bx =>
-     let x := repr (val bx) in
-     rename (avoid (D `\` (names x `\` l x)) (names x)) x).
-Definition unbind := locked_with unbind_key unbind_def.
-
 Lemma unbindK D : cancel (unbind D) bind.
 Proof.
-case=> bx; rewrite [bind]unlock [unbind]unlock /unbind_def /=; congr Bound.
+case=> bx; rewrite bind.unlock unbind.unlock /=; congr Bound.
 symmetry; rewrite -[LHS]reprK /=; apply/eqmodP/BoundEq.eqP.
 eexists; last by eauto.
 move: (repr bx)=> {bx} x.
@@ -129,7 +146,7 @@ Qed.
 
 Lemma unbindP D bx : D `#` l (unbind D bx).
 Proof.
-case: bx=> bx; rewrite [unbind]unlock /=.
+case: bx=> bx; rewrite unbind.unlock /=.
 move: (repr bx) => {bx} x.
 set s := avoid (D `\` (names x `\` l x)) (names x); set x' := rename _ _.
 rewrite -(fsetID D (names x `\` l x)) fdisjointUl; apply/andP; split.
@@ -154,7 +171,7 @@ Lemma bind_eqP x1 x2 :
         rename s x1 = x2) <->
     bind x1 = bind x2.
 Proof.
-rewrite [bind]unlock /=; split.
+rewrite bind.unlock /=; split.
   by move=> /BoundEq.eqP e; congr Bound; apply/eqmodP.
 by move=> [] /eqmodP/BoundEq.eqP.
 Qed.
@@ -167,7 +184,7 @@ Lemma bind_eqPs x1 x2 :
           rename s x1 = x2]) <->
     bind x1 = bind x2.
 Proof.
-rewrite [bind]unlock /=; split.
+rewrite bind.unlock /=; split.
   move=> [s [dis sub e]]; congr Bound; apply/eqmodP.
   by apply/BoundEq.eqP; eauto.
 move=> [] /eqmodP/BoundEq.eqP [s dis <- {x2}].
@@ -333,10 +350,7 @@ End Elim.
 
 End Bound.
 
-Arguments bound {T} l {eq_l}.
-
 Arguments ubindP {_ _ _ _ _} _.
-Arguments bind {_ _ _} _.
 
 Section TrivialNominalType.
 
