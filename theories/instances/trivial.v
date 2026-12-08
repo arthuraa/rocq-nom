@@ -9,6 +9,10 @@ From nominal Require Import structures.
 #[hnf] HB.instance Definition _ := isTrivialNominal.Build bool.
 #[hnf] HB.instance Definition _ := isTrivialNominal.Build nat.
 #[hnf] HB.instance Definition _ := isTrivialNominal.Build comparison.
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build ascii.
-#[hnf] HB.instance Definition _ := isTrivialNominal.Build string.
+(* No [#[hnf]] for [ascii] and [string]: their orders are derived, and
+   normalizing the derived instances makes comparing the renaming structures
+   of, e.g., [{fmap string -> T}] obtained through different paths very
+   slow. *)
+HB.instance Definition _ := isTrivialNominal.Build ascii.
+HB.instance Definition _ := isTrivialNominal.Build string.
 #[hnf] HB.instance Definition _ := isTrivialNominal.Build Prop.

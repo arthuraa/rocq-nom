@@ -292,6 +292,38 @@ Lemma names_domm_snd (s : {fmap string -> nat} * {fmap name * nat -> nat}) :
   names (domm s.2) `<=` names s.
 Proof. by apply/names_fsubsetP; solve_supp. Qed.
 
+(** These need the support hypothesis [finsupp s `#` names (x, y)] to be split
+    into [names x `|` names y] (cf. [simpl_names]), since [solve_fsubset]
+    compares sets syntactically. *)
+
+Definition pairu (s1 s2 : {fmap string -> nat} * {fmap name * nat -> nat}) :
+    {fmap string -> nat} * {fmap name * nat -> nat} :=
+  (unionm s1.1 s2.1, unionm s1.2 s2.2).
+
+Instance pairu_eqvar : Equivariant pairu.
+Proof. solve_equivariant. Qed.
+
+Lemma names_pair_supp (h2 : {fmap name * nat -> nat}) :
+  supp (fun[fs] s => pairu s (emptym, h2))
+       (names ((emptym, h2) : {fmap string -> nat} * {fmap name * nat -> nat})).
+Proof. solve_supp. Qed.
+
+Lemma names_domm_pair (ls : {fmap string -> nat})
+    (h1 : {fmap name * nat -> nat}) :
+  names (domm h1) `<=` names (ls, h1).
+Proof. by apply/names_fsubsetP; solve_supp. Qed.
+
+(** Regression test: this injection used to take ~25 s, because the instances
+    for [string] were declared with [#[hnf]], which made the renaming
+    instances of [{fmap string -> _}] obtained through different paths
+    expensive to compare. *)
+
+Lemma inject_fun_fs (s2 : {fmap string -> nat} * {fmap name * nat -> nat})
+    (rs : restr ({fmap string -> nat} * {fmap name * nat -> nat})) A s' :
+  Some (mapr (fun[fs] s => pairu s s2) rs) = Some (Restr A s') ->
+  mapr (fun[fs] s => pairu s s2) rs = Restr A s'.
+Proof. by case. Qed.
+
 (** Lemmas about [names] and restrictions. *)
 
 Lemma namesm0_test : names (@emptym name nat) = fset0.

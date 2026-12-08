@@ -113,7 +113,13 @@ HB.instance Definition _ :=
 Lemma namespE p : names p = names p.1 `|` names p.2.
 Proof. by []. Qed.
 
+Lemma names_pair (x : T) (y : S) : names (x, y) = names x `|` names y.
+Proof. by []. Qed.
+
 End ProdDecNominalType.
+
+#[export]
+Hint Rewrite names_pair : nominal_names.
 
 HB.instance Definition _ (T S : decNominalOrdType) :=
   DecNominal.on (T * S)%type.

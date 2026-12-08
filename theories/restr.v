@@ -138,9 +138,10 @@ End TrivialRestrictionTheory.
   TrivialNominal_isRestriction.Build void.
 #[hnf] HB.instance Definition _ :=
   TrivialNominal_isRestriction.Build comparison.
-#[hnf] HB.instance Definition _ :=
+(* No [#[hnf]] for [ascii] and [string] (cf. [instances/trivial.v]). *)
+HB.instance Definition _ :=
   TrivialNominal_isRestriction.Build ascii.
-#[hnf] HB.instance Definition _ :=
+HB.instance Definition _ :=
   TrivialNominal_isRestriction.Build string.
 
 Section OptionRestriction.

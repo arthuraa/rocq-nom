@@ -45,7 +45,9 @@ the subgoal to the user) instead of trying other rules.
    contained in [N']; [finsupp s `#` N'] where [names t] is contained in [N'];
    [t] of a trivial type (this includes functions between trivial types, such
    as [leq]).  Sets of names are compared syntactically when checking
-   containment.
+   containment, after rewriting [N'] with the equations in the
+   [nominal_names] rewrite database (e.g. [names_pair]), which can be
+   extended with [Hint Rewrite].
 2. [rename s (fun x => e) = g]: introduce [x] and prove
    [rename s e = g (rename s x)].
 3. [rename s (match x with ... end) = ...]: if [x] is a variable, case on
@@ -300,7 +302,9 @@ Ltac rename_eq_simpl_sides :=
 (* Prove [A `<=` B], where [A] and [B] are unions of (syntactically equal)
    sets.  The leaves are compared syntactically: trying to unify sets that are
    not syntactically equal, such as [names (domm m)] and [names m], can take
-   seconds, because Rocq tries to compute both sides. *)
+   seconds, because Rocq tries to compute both sides.  To compensate,
+   [supp_with] simplifies [N] in the hypothesis [finsupp s `#` N] (cf.
+   [simpl_names]). *)
 Ltac solve_fsubset :=
   lazymatch goal with
   | |- is_true (_ `|` _ `<=` _) =>
@@ -479,18 +483,16 @@ with rename_eq_app_or_atom strict debug T s t t' :=
   else rename_eq_app_split strict debug T s t t'
 
 with rename_eq_app_split strict debug T s t t' :=
+      (* Elaborate rename_app only once: it can be expensive, since it
+         unifies the renaming structures of the domain and codomain of f. *)
       tryif
         (lazymatch t with ?f ?x =>
          lazymatch t' with ?f' ?x' =>
-         assert_succeeds (refine (@rename_app _ _ s f x f' x' _ _))
+         refine (@rename_app _ _ s f x f' x' _ _)
          end end)
       then
-        trace debug ltac:(idtac "rename_eq: app");
-        lazymatch t with ?f ?x =>
-        lazymatch t' with ?f' ?x' =>
-          refine (@rename_app _ _ s f x f' x' _ _);
-          [rename_eq strict debug|rename_eq strict debug]
-        end end
+        [> trace debug ltac:(idtac "rename_eq: app"); rename_eq strict debug
+        | rename_eq strict debug ]
       else first [
           (* t is an atom, or a constant applied to arguments that we cannot
              rename, such as types; comparing t and t' is cheap. *)
@@ -556,12 +558,19 @@ Ltac solve_equivariant := equivariant_with ltac:(1) ltac:(0).
 Ltac simpl_equivariant := equivariant_with ltac:(0) ltac:(0).
 Ltac debug_equivariant := equivariant_with ltac:(1) ltac:(1).
 
+(* Rewrite a set of names with the equations in the [nominal_names] rewrite
+   database, e.g. [names (x, y) = names x `|` names y], so that the syntactic
+   comparisons in [solve_fsubset] can see their components. *)
+Create Rewrite HintDb nominal_names.
+
+Ltac simpl_names H := try autorewrite with nominal_names in H.
+
 Ltac supp_with strict debug :=
   let s := fresh "s" in
   let s_N := fresh "s_N" in
   lazymatch goal with
   | |- supp _ _ =>
-      intros s s_N; rename_eq strict debug
+      intros s s_N; simpl_names s_N; rename_eq strict debug
   | _ =>
       collect_supps ltac:(fun N =>
         try rewrite /HasFinSupp;
