@@ -57,7 +57,7 @@
         };
 
         overlays.default = final: prev: {
-          rocqPackages = prev.rocqPackages.overrideScope (final: prev: {
+          rocqPackages = prev.rocqPackages_9_2.overrideScope (final: prev: {
             rocq-nom = prev.mkRocqDerivation {
               pname = "rocq-nom";
               defaultVersion = "dev";

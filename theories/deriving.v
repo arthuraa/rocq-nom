@@ -97,8 +97,8 @@ Section RenamingType.
 Local Open Scope fset_scope.
 
 Variables T : indDef.
-Notation n := (Ind.Def.n T).
-Notation D := (Ind.Def.decl T).
+Abbreviation n := (Ind.Def.n T).
+Abbreviation D := (Ind.Def.decl T).
 Variable sT : forall i, sig_class Renaming.sort (D i).
 
 Import IndF.
@@ -178,8 +178,8 @@ Section DecNominalType.
 Local Open Scope fset_scope.
 
 Variables T : indDef.
-Notation n := (Ind.Def.n T).
-Notation D := (Ind.Def.decl T).
+Abbreviation n := (Ind.Def.n T).
+Abbreviation D := (Ind.Def.decl T).
 Variable sT : forall i, sig_class DecNominal.sort (D i).
 
 Implicit Types (n : name).

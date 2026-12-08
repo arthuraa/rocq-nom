@@ -110,7 +110,7 @@ Lemma bind_key : unit. Proof. exact: tt. Qed.
 Definition bind := locked_with bind_key (fun x => Bound (\pi x)).
 
 Lemma unbind_key : unit. Proof. exact: tt. Qed.
-Local Notation unbind_def :=
+Local Abbreviation unbind_def :=
   (fun D bx =>
      let x := repr (val bx) in
      rename (avoid (D `\` (names x `\` l x)) (names x)) x).
@@ -177,10 +177,11 @@ have sub : finsupp (fperm s (names x1)) `<=` finsupp s.
   case/fsubsetP/(_ _ n_in)/fsetUP: (finsupp_fperm s (names x1))=> [n_in_x1|].
     by move: n_in; rewrite !mem_finsupp fpermE // => ????; apply: fperm_inj.
   case/imfsetP => n' n'_in e_n'; move: n_in; rewrite e_n'.
-  rewrite fperm_finsupp (_ : s n' = fperm s (names x1) n').
-    rewrite fperm_finsupp mem_finsupp fpermE ?mem_finsupp // => ????.
-    exact: fperm_inj.
-  by rewrite fpermE // => ????; apply: fperm_inj.
+  rewrite fperm_finsupp.
+  have -> : s n' = fperm s (names x1) n'.
+    by rewrite fpermE // => ????; apply: fperm_inj.
+  rewrite fperm_finsupp mem_finsupp fpermE ?mem_finsupp // => ????.
+  exact: fperm_inj.
 exists (fperm s (names x1)).
 split; last by rewrite -renameP //; exact: supp_names.
   by apply: fdisjointSl; eauto.
@@ -305,7 +306,7 @@ rewrite -x1x2 -[in RHS](fsN _ s_N) rename_fsfunE.
 suff e : supp (f x1) (N `|` names x1 `\` l x1).
   by rewrite e // fdisjointUr s_N.
 have fs_f: supp (fsfun_val f) (N `|` names x1).
-  rewrite supp_eqv_inj; last exact: fsfun_val_inj.
+  rewrite supp_eqv_inj; first exact: fsfun_val_inj.
   by apply: suppS fsN; rewrite fsubsetUl.
 have fs_x1: supp x1 (N `|` names x1).
   by apply: suppS (@supp_names _ x1); rewrite fsubsetUr.

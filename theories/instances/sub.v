@@ -38,7 +38,7 @@ Implicit Types (x : T) (s : {fperm name}) (a : S).
 
 Lemma sub_rename_proof s a : P (rename s (\val a)).
 Proof.
-rewrite -{1}[P](rename0 s); last exact: pred_eqvar.
+rewrite -{1}[P](rename0 s pred_eqvar).
 by rewrite (rename_funE s P) valP.
 Qed.
 

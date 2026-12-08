@@ -21,10 +21,10 @@ HB.mixin Record hasRenaming T := {rename : {fperm name} -> T -> T}.
 #[short(type="preRenamingType")]
 HB.structure Definition PreRenaming := {T & hasRenaming T}.
 
-Notation ren_left_id T :=
+Abbreviation ren_left_id T :=
   (forall (x : T), rename 1%fperm x = x).
 
-Notation ren_associative T :=
+Abbreviation ren_associative T :=
   (forall (s1 s2 : {fperm name}) (x : T),
     rename s1 (rename s2 x) = rename (s1 * s2)%fperm x).
 

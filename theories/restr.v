@@ -410,10 +410,11 @@ Lemma restrP D xx : restr_spec D xx.
 Proof.
 case: xx => xx; rewrite -[xx](unbindK D).
 case: (unbind _ _) (unbindP D xx) => {xx} - [A x] /= sub dis.
-rewrite (_ : {| bound_of_restr := _ |} = Restr A x); first exact: RestrSpec.
-rewrite [Restr]unlock; apply: val_inj => /=; congr bind.
-apply: val_inj => /=; congr pair.
-by apply/esym/fsetIidPl.
+match goal with |- restr_spec _ ?r => have -> : r = Restr A x end.
+  rewrite [Restr]unlock; apply: val_inj => /=; congr bind.
+  apply: val_inj => /=; congr pair.
+  by apply/esym/fsetIidPl.
+exact: RestrSpec.
 Qed.
 
 Lemma namesrE A x : names (Restr A x) = names x `\` A.
@@ -460,13 +461,13 @@ Proof.
 move=> fs_f dis; have fs_g: supp g Af.
   move=> s s_Af; apply/fsfun_val_inj.
   apply: funER; case => [[Ay y] /= yP]; solve_rename_eq.
-rewrite /elimr [Restr]unlock /= (elimbE _ _ fs_g); last first.
+rewrite /elimr [Restr]unlock /= (elimbE _ _ fs_g).
   by rewrite /prerestr_op /= (fdisjointSr _ dis) // fsubsetIl.
 rewrite /g /= [LHS]hideI [RHS]hideI; congr hide.
 apply/eqP; rewrite eqEfsubset -[Ax `&` _ `&` _]fsetIA fsetIS ?fsubsetIr //=.
 have fx_ub: names (f x) `<=` Af `|` names x.
   apply/names_fsubsetP; apply: app_supp.
-  - rewrite supp_eqv_inj //; last exact: fsfun_val_inj.
+  - rewrite supp_eqv_inj //; first exact: fsfun_val_inj.
     apply: suppS fs_f; exact: fsubsetUl.
   - exact/names_fsubsetP/fsubsetUr.
 rewrite fsetIA fsubsetI fsubsetIr andbT -[Ax `&` names x]fset0U.
@@ -499,7 +500,7 @@ Proof.
 rewrite /hide (RestrI A') (RestrI (_ `|` _)) fsetIUl.
 move: (A' `&` names x) (fsubsetIr A' (names x)) => /= {} A' subA'.
 case: (urestrP0 subA')=> s _ dis _.
-rewrite -{1}(renameKV s A) -!rename_funEV2 supp_names; last first.
+rewrite -{1}(renameKV s A) -!rename_funEV2 supp_names.
   rewrite namesrE fsetUC fdisjoint_sym; rewrite fdisjoint_sym in dis.
   by apply: fdisjointSl dis; rewrite -fsetDDl fsubDset fsubsetUr.
 rewrite [LHS]RestrI fsetIUl (fsetIidPl subA') -(fsetID (names x) A').
@@ -772,9 +773,9 @@ have e1 : rename (fperm2 n1 n2) n1 = n2 by rewrite renamenE fperm2L.
 have e2 : rename (fperm2 n1 n2) f = f by exact: supp_supp2 fs_f n1 n2 n1_D n2_D.
 have /fsubsetP sub := names_sub _ n1_D.
 rewrite -(@supp2_names _ (hide (fset1 n1) (f n1)) n1 n2).
-- solve_rename_eq.
 - by apply: contra n1_D; apply: sub.
 - by apply: contra n2_D; apply: sub.
+- solve_rename_eq.
 Qed.
 
 (** [new f] binds a name [n] in [f n], where [n] is fresh for the support of
