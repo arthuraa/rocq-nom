@@ -259,6 +259,13 @@ Qed.
 
 End FMapDecNominalOrdType.
 
+#[hnf]
+HB.instance Definition _ (T S : decNominalOrdType) :=
+  DecNominal.on (FMap.fmap_type T S).
+#[hnf]
+HB.instance Definition _ (T S : decNominalOrdType) :=
+  DecNominal.on {fmap T -> S}.
+
 Section MoreFmap.
 
 Local Open Scope fset_scope.
