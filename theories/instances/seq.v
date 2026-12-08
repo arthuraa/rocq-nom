@@ -84,7 +84,6 @@ Qed.
 
 End SeqRenamingType.
 
-#[hnf]
 HB.instance Definition _ (T : renamingOrdType) :=
   Renaming.on (seq T).
 
@@ -107,7 +106,6 @@ HB.instance Definition _ :=
 
 End SeqNominalType.
 
-#[hnf]
 HB.instance Definition _ (T : nominalOrdType) :=
   Nominal.on (seq T).
 

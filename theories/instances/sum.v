@@ -49,7 +49,6 @@ Proof. solve_equivariant. Qed.
 
 End SumRenamingType.
 
-#[hnf]
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on (T + S)%type.
 
@@ -68,7 +67,6 @@ HB.instance Definition _ :=
 
 End SumNominalType.
 
-#[hnf]
 HB.instance Definition _ (T S : nominalOrdType) :=
   Nominal.on (T + S)%type.
 
@@ -96,6 +94,5 @@ HB.instance Definition _ :=
 
 End SumDecNominalType.
 
-#[hnf]
 HB.instance Definition _ (T S : decNominalOrdType) :=
   DecNominal.on (T + S)%type.

@@ -209,3 +209,11 @@ Proof. solve_supp. Qed.
 Lemma names_env_bind (e : {fmap name -> term}) n :
   names (env_bind e n) `<=` names e `|` names n.
 Proof. by apply/names_fsubsetP; solve_supp. Qed.
+
+(** Regression test: this used to take ~25s because the instances for
+    [T * S] were declared with [#[hnf]], which unfolded the derived order on
+    pairs into a huge term that had to be unified with the original one. *)
+
+Instance domm_pair_eqvar :
+  Equivariant (fun m : {fmap name * nat -> nat} => domm m).
+Proof. solve_equivariant. Qed.

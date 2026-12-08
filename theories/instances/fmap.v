@@ -123,10 +123,8 @@ Qed.
 
 End FMapRenamingType.
 
-#[hnf]
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on (FMap.fmap_type T S).
-#[hnf]
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on {fmap T -> S}.
 
@@ -157,10 +155,8 @@ HB.instance Definition _ :=
 
 End FMapNominalType.
 
-#[hnf]
 HB.instance Definition _ (T S : nominalOrdType) :=
   Nominal.on (FMap.fmap_type T S).
-#[hnf]
 HB.instance Definition _ (T S : nominalOrdType) :=
   Nominal.on {fmap T -> S}.
 
@@ -259,10 +255,8 @@ Qed.
 
 End FMapDecNominalOrdType.
 
-#[hnf]
 HB.instance Definition _ (T S : decNominalOrdType) :=
   DecNominal.on (FMap.fmap_type T S).
-#[hnf]
 HB.instance Definition _ (T S : decNominalOrdType) :=
   DecNominal.on {fmap T -> S}.
 

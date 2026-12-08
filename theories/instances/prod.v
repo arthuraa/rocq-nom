@@ -59,7 +59,6 @@ Proof. solve_equivariant. Qed.
 
 End ProdRenamingType.
 
-#[hnf]
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on (T * S)%type .
 
@@ -85,7 +84,6 @@ HB.instance Definition _ :=
 
 End ProdNominalType.
 
-#[hnf]
 HB.instance Definition _ (T S : nominalOrdType) :=
   Nominal.on (T * S)%type.
 
@@ -117,6 +115,5 @@ Proof. by []. Qed.
 
 End ProdDecNominalType.
 
-#[hnf]
 HB.instance Definition _ (T S : decNominalOrdType) :=
   DecNominal.on (T * S)%type.
