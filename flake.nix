@@ -38,6 +38,24 @@
         # agnostic ones like nixosModule and system-enumerating ones, although
         # those are more easily expressed in perSystem.
 
+        # Build matrix for .github/workflows/nix-github-actions.yml: one job per
+        # check and system.  See github.com/actions/runner-images when these
+        # labels retire.
+        githubActions = let
+          runners = {
+            x86_64-linux = "ubuntu-26.04";
+            aarch64-linux = "ubuntu-26.04-arm";
+            aarch64-darwin = "macos-26";
+          };
+        in {
+          matrix.include = nixpkgs.lib.concatLists (nixpkgs.lib.mapAttrsToList
+            (system: os: map (name: {
+              inherit name system os;
+              attr = "checks.${system}.\"${name}\"";
+            }) (builtins.attrNames self.checks.${system}))
+            runners);
+        };
+
         overlays.default = final: prev: {
           rocqPackages = prev.rocqPackages.overrideScope (final: prev: {
             rocq-nom = prev.mkRocqDerivation {
