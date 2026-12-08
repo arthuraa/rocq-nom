@@ -217,3 +217,8 @@ Proof. by apply/names_fsubsetP; solve_supp. Qed.
 Instance domm_pair_eqvar :
   Equivariant (fun m : {fmap name * nat -> nat} => domm m).
 Proof. solve_equivariant. Qed.
+
+(** Propositional equality is equivariant. *)
+
+Lemma eq_term_eqvar : Equivariant (fun t1 t2 : term => t1 = t2).
+Proof. solve_equivariant. Qed.
