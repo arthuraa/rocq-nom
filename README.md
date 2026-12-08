@@ -20,8 +20,9 @@ name restriction and [binding operators][2].
 - `support/`: lemmas about supports and equivariance, and tactics that infer
   them (`solve_equivariant`, `solve_supp`, `fun[fs]`, `fun[eq]`).
 - `bound.v`: values with bound names (`bound l`).
-- `restr.v`: name restriction (`restrType`, `restr T`, `elimr`, `mapr`) and
-  the freshness quantifier `new`.
+- `restr.v`: name restriction (`restrType`, `restr T`, `elimr`, `mapr`), the
+  freshness quantifier `new`, and liftings of predicates and relations to
+  restricted values (`allr`, `pliftr2`).
 - `deriving.v`: derives nominal instances for inductive types
   (`[derive hasIndDecNominal for T]`).
 

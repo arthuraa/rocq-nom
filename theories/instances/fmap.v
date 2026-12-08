@@ -216,6 +216,14 @@ apply/(iffP idP).
     by apply/imfsetP; exists x.
 Qed.
 
+Lemma namesm0 : names (@emptym T S) = fset0.
+Proof.
+by apply/eqP; rewrite -fsubset0; apply/fsubsetP=> n /namesmP [x]; rewrite domm0.
+Qed.
+
+Lemma namesm_domm m : names (domm m) `<=` names m.
+Proof. exact: fsubsetUl. Qed.
+
 Lemma names_unionm_sub m1 m2 :
   names (unionm m1 m2) `<=` names m1 `|` names m2.
 Proof.
@@ -259,6 +267,19 @@ HB.instance Definition _ (T S : decNominalOrdType) :=
   DecNominal.on (FMap.fmap_type T S).
 HB.instance Definition _ (T S : decNominalOrdType) :=
   DecNominal.on {fmap T -> S}.
+
+Lemma namesmE (T S : decNominalOrdType) (m : {fmap T -> S}) :
+  names m = (names (domm m) `|` names (codomm m))%fset.
+Proof.
+apply/eq_fset=> n; apply/namesmP/fsetUP.
+- case=> x x_dom; case/dommP: (x_dom) => y mx.
+  rewrite mx in_fsetU => /orP [nx|ny]; [left|right]; apply/namesfsP.
+    by exists x.
+  by exists y => //; apply/codommP; exists x.
+case=> [/namesfsP [x x_dom nx]|/namesfsP [y /codommP [x mx] ny]].
+  by exists x; rewrite // in_fsetU nx.
+by exists x; [apply/dommP; exists y|rewrite mx in_fsetU ny orbT].
+Qed.
 
 Section MoreFmap.
 

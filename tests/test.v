@@ -13,6 +13,8 @@ From extructures Require Import ord fset fmap fperm.
 
 From nominal Require Import nominal.
 
+From Stdlib Require Import String.
+
 Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
@@ -164,7 +166,7 @@ Lemma mapr_app_var (n m : name) (t : term) :
   n != m ->
   mapr (app_var n) (Restr (fset1 m) t) = Restr (fset1 m) (App (Var n) t).
 Proof.
-move=> nm; rewrite (maprE _ (@app_var_supp n)) //.
+move=> nm; rewrite (maprE (@app_var_supp n)) //.
 by rewrite namesnE fdisjoint1s in_fset1.
 Qed.
 
@@ -238,4 +240,72 @@ Lemma pliftr2_het (rx1 : restr term) (rx2 : restr name) :
 Proof.
 case/(pliftr2P fset0) => A [t [n [_ -> -> e]]].
 by apply: (@pliftr2_intro _ _ fset0); [solve_supp|exact: fdisjoint0s|].
+Qed.
+
+(** Regression tests for the inference engine. *)
+
+Section EngineRegressions.
+
+Local Open Scope fset_scope.
+
+(* An instance for a partial application is used, even though the function
+   itself is not equivariant. *)
+Variable g : bool -> name -> name.
+Hypothesis g_true_eqvar : Equivariant (g true).
+Existing Instance g_true_eqvar.
+
+Lemma partial_app_eqvar : Equivariant (fun p : name * nat => g true p.1).
+Proof. solve_equivariant. Qed.
+
+(* [simpl_rename_eq] on a [match] whose scrutinee is not a variable, with
+   leftover subgoals, used to fail with "Variable Ex should be bound to a
+   term". *)
+Variable h : name -> option name.
+
+Lemma match_nonvar s (n : name) :
+  rename s (match h n with Some m => m | None => n end) =
+  match h (rename s n) with Some m => m | None => rename s n end.
+Proof.
+simpl_rename_eq.
+all: admit.
+Abort.
+
+(* Functions between trivial types are trivial. *)
+Lemma leq_rename s : rename s leq = leq.
+Proof. solve_rename_eq. Qed.
+
+Lemma renameKV_leaf s (n : name) : rename s (rename s^-1%fperm n) = n.
+Proof. solve_rename_eq. Qed.
+
+End EngineRegressions.
+
+(** These used to take more than 10 seconds each, because [solve_supp] tried
+    to unify unrelated sets of names. *)
+
+Lemma names_domm_supp
+    (s2 : {fmap string -> nat} * {fmap name * nat -> nat}) :
+  supp (fun[fs] s' : {fmap string -> nat} * {fmap name * nat -> nat} =>
+          names (domm s'.2) `#` names (domm s2.2)) (names s2).
+Proof. solve_supp. Qed.
+
+Lemma names_domm_snd (s : {fmap string -> nat} * {fmap name * nat -> nat}) :
+  names (domm s.2) `<=` names s.
+Proof. by apply/names_fsubsetP; solve_supp. Qed.
+
+(** Lemmas about [names] and restrictions. *)
+
+Lemma namesm0_test : names (@emptym name nat) = fset0.
+Proof. exact: namesm0. Qed.
+
+Lemma allr_test (rx : restr term) (P : term -> Prop) :
+  (forall t, P t) -> allr P rx.
+Proof. by move=> H A t _; apply: H. Qed.
+
+(** The rewriting pattern for [fun[fs]] recommended in [infer.v]. *)
+
+Lemma mapr_unionm (m2 m : {fmap name -> nat}) A :
+  names m2 `#` A ->
+  mapr (fun[fs] m1 => unionm m1 m2) (Restr A m) = Restr A (unionm m m2).
+Proof.
+by move=> dis; rewrite (maprE (Af := names m2)); first by solve_supp.
 Qed.

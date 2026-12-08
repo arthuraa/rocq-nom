@@ -159,6 +159,10 @@ Definition mkfsfun (T S : renamingType) (f : T -> S) (fsf : HasFinSupp f) :
 
 Arguments mkfsfun {T S} & f {fsf}.
 
+Lemma mkfsfun_irrel (T S : renamingType) (f : T -> S) (p q : HasFinSupp f) :
+  @mkfsfun T S f p = @mkfsfun T S f q.
+Proof. by rewrite (PropI p q). Qed.
+
 Definition mkeqfun (T S : renamingType) (f : T -> S) (eqf : Equivariant f) :
   T -[eq]-> S :=
   EqFun eqf.
