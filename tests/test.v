@@ -11,10 +11,7 @@ From deriving Require Import deriving.
 
 From extructures Require Import ord fset fperm.
 
-From nominal Require Import axioms name structures bound nominal deriving.
-From nominal.instances Require Import trivial name function prod option seq
-  fsfun fset.
-From nominal.support Require Import basic function infer.
+From nominal Require Import nominal.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
