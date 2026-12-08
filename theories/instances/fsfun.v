@@ -30,14 +30,7 @@ Record fsfun := FSFun {
   fsfun_val :> T -> S;
   fsfunP : HasFinSupp fsfun_val;
 }.
-Definition fsfun_of & phant (T -> S) := fsfun.
-Identity Coercion fsfun_of_fsfun : fsfun_of >-> fsfun.
-
-Notation "{ 'fsfun' T }" :=
-  (fsfun_of (Phant T))
-  (at level 0, format "{ 'fsfun'  T }")
-  : form_scope.
-Implicit Types (fs_f : {fsfun T -> S}).
+Implicit Types (fs_f : fsfun).
 
 Lemma fsfun_val_inj : injective fsfun_val.
 Proof.
@@ -71,10 +64,6 @@ Qed.
 HB.instance Definition _ :=
   isNominal.Build fsfun rename_fsfunA rename_fsfun_nominalP.
 
-#[hnf]
-HB.instance Definition _ :=
-  Nominal.copy {fsfun T -> S} fsfun.
-
 #[global]
 Instance fsfun_val_eqvar : Equivariant fsfun_val.
 Proof. solve_equivariant. Qed.
@@ -92,10 +81,64 @@ Qed.
 
 End FSFun.
 
-Notation "{ 'fsfun' T }" :=
-  (fsfun_of (Phant T))
-  (at level 0, format "{ 'fsfun'  T }")
-  : form_scope.
+Notation "T -[fs]-> S" := (fsfun T%type S%type)
+  (at level 99, S at level 200, right associativity) : type_scope.
+
+(** * Equivariant functions
+
+    [T -[eq]-> S] is the type of equivariant functions from [T] to [S].  It is
+    a trivial nominal type, and it coerces to [T -[fs]-> S]. *)
+
+Record eqfun (T S : renamingType) := EqFun {
+  eqfun_val : T -> S;
+  eqfunP : Equivariant eqfun_val;
+}.
+
+Arguments EqFun {T S} [eqfun_val] eqfunP.
+
+Notation "T -[eq]-> S" := (eqfun T%type S%type)
+  (at level 99, S at level 200, right associativity) : type_scope.
+
+HB.instance Definition _ (T S : renamingType) :=
+  isTrivialNominal.Build (T -[eq]-> S).
+
+Section EqFun.
+
+Variables (T S : renamingType).
+Implicit Types (f : T -[eq]-> S).
+
+Lemma eqfun_val_inj : injective (@eqfun_val T S).
+Proof.
+case=> [f fP] [g gP] /= e_fg; rewrite e_fg in fP gP *.
+by rewrite (PropI fP gP).
+Qed.
+
+Definition eqfun_fsfun f : T -[fs]-> S :=
+  FSFun (eqvar_hasfinsupp (eqfunP f)).
+
+Lemma eqfun_fsfun_inj : injective eqfun_fsfun.
+Proof.
+move=> f g /(congr1 (@fsfun_val _ _)) /= e; exact: eqfun_val_inj.
+Qed.
+
+End EqFun.
+
+Coercion eqfun_fsfun : eqfun >-> fsfun.
+
+#[global]
+Instance eqfun_fsfun_eqvar (T S : renamingType) :
+  Equivariant (@eqfun_fsfun T S).
+Proof.
+apply/eqvarIf => s f; rewrite renameT; apply: fsfun_val_inj => /=.
+exact: rename0 (eqfunP f).
+Qed.
+
+#[global]
+Instance eqfun_eqvar (T S : renamingType) (f : T -[eq]-> S) :
+  Equivariant (eqfun_fsfun f).
+Proof.
+apply: eqvarI => s; apply: fsfun_val_inj => /=; exact: rename0 (eqfunP f).
+Qed.
 
 (** * Inference support *)
 
@@ -111,26 +154,21 @@ Proof. split; [exact: fsfun_val_inj|exact: fsfun_val_eqvar]. Qed.
     from the context. *)
 
 Definition mkfsfun (T S : renamingType) (f : T -> S) (fsf : HasFinSupp f) :
-  {fsfun T -> S} :=
+  T -[fs]-> S :=
   FSFun fsf.
 
 Arguments mkfsfun {T S} & f {fsf}.
 
-Definition eqfun (T S : renamingType) (f : T -> S) (eqf : Equivariant f) :
-  {fsfun T -> S} :=
-  FSFun (eqvar_hasfinsupp eqf).
+Definition mkeqfun (T S : renamingType) (f : T -> S) (eqf : Equivariant f) :
+  T -[eq]-> S :=
+  EqFun eqf.
 
-Arguments eqfun {T S} & f {eqf}.
-
-#[export]
-Instance eqfun_eqvar (T S : renamingType) (f : T -> S) (eqf : Equivariant f) :
-  Equivariant (@eqfun T S f eqf).
-Proof. solve_equivariant. Qed.
+Arguments mkeqfun {T S} & f {eqf}.
 
 Notation "'fun[fs]' x .. y => e" :=
   (@mkfsfun _ _ (fun x => .. (@mkfsfun _ _ (fun y => e) _) ..) _)
   (at level 200, x binder, y binder, right associativity).
 
 Notation "'fun[eq]' x => e" :=
-  (@eqfun _ _ (fun x => e) _)
+  (@mkeqfun _ _ (fun x => e) _)
   (at level 200, x binder, right associativity).

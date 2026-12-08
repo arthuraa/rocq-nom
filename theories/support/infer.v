@@ -89,11 +89,11 @@ Typeclass inference calls [solve_equivariant] and [solve_supp] on goals
 finitely supported functions to be written using the following notations,
 defined in [nominal.instances.fsfun]:
 
-- [fun[fs] x .. y => e] has type [{fsfun T -> S}] (curried, if there are
+- [fun[fs] x .. y => e] has type [T -[fs]-> S] (curried, if there are
   several binders); the proof of finite support is inferred.
-- [fun[eq] x => e] has type [{fsfun T -> S}] and checks that the function is
-  equivariant.  Its equivariance can be inferred by typeclass search
-  (cf. [eqfun_eqvar]). *)
+- [fun[eq] x => e] has type [T -[eq]-> S], the type of equivariant
+  functions, which coerces to [T -[fs]-> S].  The equivariance of the
+  coercion is inferred by typeclass search (cf. [eqfun_eqvar]). *)
 
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.

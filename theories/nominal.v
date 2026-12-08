@@ -277,20 +277,16 @@ Global Instance prerestr_op_eqvar : Equivariant prerestr_op.
 Proof. solve_equivariant. Qed.
 
 Record restr := Restr_ {bound_of_restr : {bound prerestr_op}}.
-Definition restr_of of phant T := restr.
-Identity Coercion restr_of_restr : restr_of >-> restr.
-Notation "{ 'restr' T }" := (@restr_of (Phant T))
-  (at level 0, format "{ 'restr'  T }") : type_scope.
 
 #[hnf] HB.instance Definition _ := [isNew for bound_of_restr].
 #[hnf] HB.instance Definition _ := [Equality of restr by <:].
 #[hnf] HB.instance Definition _ := [Choice of restr by <:].
 #[hnf] HB.instance Definition _ := [Ord of restr by <:].
 
-Implicit Types (s : {fperm name}) (xx : {restr T}).
+Implicit Types (s : {fperm name}) (xx : restr).
 
 Fact restr_key : unit. Proof. exact: tt. Qed.
-Definition Restr : {fset name} -> T -> {restr T} :=
+Definition Restr : {fset name} -> T -> restr :=
   locked_with restr_key (fun A x =>
     Restr_ (bind (PreRestr A x))).
 Canonical Restr_unlockable := [unlockable of Restr].
@@ -340,15 +336,15 @@ Qed.
 
 Fact restr_rename_key : unit. Proof. exact: tt. Qed.
 
-Definition restr_rename : {fperm name} -> {restr T} -> {restr T} :=
+Definition restr_rename : {fperm name} -> restr -> restr :=
   locked_with restr_rename_key (fun s xx =>
     Restr_ (rename s (bound_of_restr xx))).
 
 Canonical restr_rename_unlockable := [unlockable of restr_rename].
 
-HB.instance Definition _ := hasRenaming.Build {restr T} restr_rename.
+HB.instance Definition _ := hasRenaming.Build restr restr_rename.
 
-Lemma restr_renameA : ren_associative {restr T}.
+Lemma restr_renameA : ren_associative restr.
 Proof.
 move=> s1 s2 [x]; rewrite /rename /= [restr_rename]unlock /=.
 congr Restr_; exact: renameA.
@@ -356,7 +352,7 @@ Qed.
 
 Fact restr_names_key : unit. Proof. exact: tt. Qed.
 
-Definition restr_names : {restr T} -> {fset name} :=
+Definition restr_names : restr -> {fset name} :=
   locked_with restr_names_key (fun xx => names (bound_of_restr xx)).
 
 Canonical restr_names_unlockable := [unlockable of restr_names].
@@ -372,7 +368,7 @@ rewrite [restr_names]unlock; split.
 Qed.
 
 HB.instance Definition _ :=
-  isDecNominal.Build {restr T} restr_renameA restr_namesP.
+  isDecNominal.Build restr restr_renameA restr_namesP.
 
 CoInductive urestr_spec D A x : {fset name} * T -> Prop :=
 | URestrSpec s
@@ -399,7 +395,7 @@ Lemma urestrP0 A x :
   urestr_spec fset0 A x (val (unbind fset0 (val (Restr A x)))).
 Proof. exact: urestrP (fdisjoint0s _). Qed.
 
-CoInductive restr_spec D : {restr T} -> Prop :=
+CoInductive restr_spec D : restr -> Prop :=
 | RestrSpec A x of D `#` A & A `<=` names x
   : restr_spec D (Restr A x).
 
@@ -432,9 +428,9 @@ Qed.
 Section Elim.
 
 Variable S : restrType.
-Variable f : {fsfun T -> S}.
+Variable f : T -[fs]-> S.
 
-Definition g : {fsfun prerestr -> S} :=
+Definition g : prerestr -[fs]-> S :=
   fun[fs] px => hide (val px).1 (f (val px).2).
 
 Lemma g_binds N px :
@@ -446,7 +442,7 @@ rewrite /prerestr_op; case: px => [[Ax x] /= xP] f'_N dis.
 by rewrite fdisjoint_sym hideP.
 Qed.
 
-Definition elimr (xx : {restr T}) : S :=
+Definition elimr (xx : restr) : S :=
   elimb g_binds (bound_of_restr xx).
 
 Lemma elimrE (Af Ax : {fset name}) x :
@@ -474,8 +470,7 @@ End Elim.
 
 End FreeRestr.
 
-Notation "{ 'restr' T }" := (restr_of (Phant T))
-  (at level 0, format "{ 'restr'  T }") : type_scope.
+Arguments restr T%_type_scope.
 
 Module FreeRestrRestr.
 
@@ -486,7 +481,7 @@ Variables T : decNominalOrdType.
 Open Scope fset_scope.
 Open Scope fperm_scope.
 
-Implicit Types (A : {fset name}) (x : T) (xx : {restr T}).
+Implicit Types (A : {fset name}) (x : T) (xx : restr T).
 
 Definition hide A xx :=
   let: (A', x) := val (unbind fset0 (val xx)) in
@@ -546,7 +541,7 @@ End FreeRestrRestr.
 
 HB.instance Definition _ (T : decNominalOrdType) :=
   DecNominal_isRestriction.Build
-    {restr T}
+    (restr T)
     (@FreeRestrRestr.hide_eqvar T)
     (@FreeRestrRestr.hideI T)
     (@FreeRestrRestr.hideU T)
@@ -558,7 +553,7 @@ Section FreeRestrictionTheory.
 Variable T : decNominalOrdType.
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
-Implicit Types (A : {fset name}) (x : T) (xx : {restr T}).
+Implicit Types (A : {fset name}) (x : T) (xx : restr T).
 
 Lemma hiderE A A' x : hide A (Restr A' x) = Restr (A `|` A') x.
 Proof. exact: FreeRestrRestr.hideE. Qed.
@@ -572,7 +567,7 @@ Qed.
 Section Elim.
 
 Variable S : restrType.
-Implicit Types f : {fsfun T -> S}.
+Implicit Types f : T -[fs]-> S.
 
 Lemma elimrEeq f Ax x :
   Equivariant f ->
@@ -581,7 +576,7 @@ Proof.
 by move=> /equivariantP fsf; rewrite (elimrE _ fsf) // fdisjoint0s.
 Qed.
 
-Lemma hide_elimr (f : {fsfun T -> S}) A Af xx :
+Lemma hide_elimr (f : T -[fs]-> S) A Af xx :
   supp f Af ->
   A `#` Af ->
   hide A (elimr f xx) = elimr f (hide A xx).
@@ -593,7 +588,7 @@ rewrite (elimrE _ fsf) // hiderE hideU.
 by rewrite (elimrE _ fsf) // fdisjointUr fdisjoint_sym dis.
 Qed.
 
-Lemma hide_elimr_eq (f : {fsfun T -> S}) A xx :
+Lemma hide_elimr_eq (f : T -[fs]-> S) A xx :
   Equivariant f ->
   hide A (elimr f xx) = elimr f (hide A xx).
 Proof.
@@ -633,7 +628,7 @@ Section TrivialFreeRestriction.
 
 Variable (T : trivialNominalOrdType).
 
-Implicit Types (s : {fperm name}) (A : {fset name}) (x : T) (xx : {restr T}).
+Implicit Types (s : {fperm name}) (A : {fset name}) (x : T) (xx : restr T).
 
 Lemma restr_renameT s xx : rename s xx = xx.
 Proof.
@@ -643,7 +638,7 @@ Qed.
 
 #[hnf]
 HB.instance Definition _ :=
-  DecNominal_isTrivial.Build (restr_of (Phant T)) restr_renameT.
+  DecNominal_isTrivial.Build (restr T) restr_renameT.
 
 End TrivialFreeRestriction.
 
@@ -651,13 +646,10 @@ Section Iso.
 
 Variable T : decNominalOrdType.
 
-Definition orestr_body : {fsfun option T -> option {restr T}} :=
+Definition orestr_body : option T -[eq]-> option (restr T) :=
   fun[eq] x => omap (Restr fset0) x.
 
-#[local] Instance orestr_body_eqvar : Equivariant orestr_body.
-Proof. exact _. Qed.
-
-Definition orestr (xx : {restr option T}) : option {restr T} :=
+Definition orestr (xx : restr (option T)) : option (restr T) :=
   elimr orestr_body xx.
 
 Lemma orhide A xx : orestr (hide A xx) = hide A (orestr xx).
@@ -674,17 +666,14 @@ End Iso.
 Section Mapr.
 
 Variables T S : decNominalOrdType.
-Implicit Types (x : T) (xx : {restr T}).
+Implicit Types (x : T) (xx : restr T).
 
-Definition mapr_body : {fsfun {fsfun T -> S} -> {fsfun T -> {restr S}}} :=
+Definition mapr_body : (T -[fs]-> S) -[eq]-> T -[fs]-> restr S :=
   fun[eq] f => fun[fs] x => Restr fset0 (f x).
-
-#[local] Instance mapr_body_eqvar : Equivariant mapr_body.
-Proof. exact _. Qed.
 
 Local Open Scope fset_scope.
 
-Definition mapr (f : {fsfun T -> S}) : {restr T} -> {restr S} :=
+Definition mapr (f : T -[fs]-> S) : restr T -> restr S :=
   elimr (mapr_body f).
 
 Lemma mapr_body_supp f N : supp f N -> supp (mapr_body f) N.
@@ -713,7 +702,7 @@ Local Open Scope fset_scope.
 Lemma mapr_id xx : mapr (fun[eq] x : T => x) xx = xx.
 Proof. by case/(restrP fset0): xx => A x _ _; rewrite maprEeq. Qed.
 
-Lemma mapr_comp (g : {fsfun S -> R}) (f : {fsfun T -> S}) xx :
+Lemma mapr_comp (g : S -[fs]-> R) (f : T -[fs]-> S) xx :
   mapr (fun[fs] x => g (f x)) xx = mapr g (mapr f xx).
 Proof.
 have [Nf fs_f] := nominalP f; have [Ng fs_g] := nominalP g.
@@ -724,7 +713,7 @@ case/(restrP (Nf `|` Ng)): xx => A x; rewrite fdisjointUl => /andP [df dg] _.
 by rewrite (maprE _ fs_gf) ?fdisjointUl ?df ?dg // (maprE _ fs_f) // (maprE _ fs_g).
 Qed.
 
-Lemma hide_mapr (f : {fsfun T -> S}) Af A xx :
+Lemma hide_mapr (f : T -[fs]-> S) Af A xx :
   supp f Af -> A `#` Af -> hide A (mapr f xx) = mapr f (hide A xx).
 Proof. move=> fs_f dis; apply: hide_elimr (mapr_body_supp fs_f) dis. Qed.
 
@@ -735,14 +724,14 @@ Section MaprE0.
 Variables T S : decNominalOrdType.
 Local Open Scope fset_scope.
 
-Lemma elimrE0 (R : restrType) (f : {fsfun T -> R}) x :
+Lemma elimrE0 (R : restrType) (f : T -[fs]-> R) x :
   elimr f (Restr fset0 x) = f x.
 Proof.
 have [N fs_f] := nominalP f.
 by rewrite (elimrE _ fs_f) ?fdisjoints0 // hide0.
 Qed.
 
-Lemma maprE0 (f : {fsfun T -> S}) x : mapr f (Restr fset0 x) = Restr fset0 (f x).
+Lemma maprE0 (f : T -[fs]-> S) x : mapr f (Restr fset0 x) = Restr fset0 (f x).
 Proof.
 have [N fs_f] := nominalP f.
 by rewrite (maprE _ fs_f) ?fdisjoints0.
@@ -759,7 +748,7 @@ Local Open Scope fperm_scope.
 
 Variable T : restrType.
 
-Implicit Types (D : {fset name}) (f : {fsfun name -> T}) (n : name).
+Implicit Types (D : {fset name}) (f : name -[fs]-> T) (n : name).
 
 (* Hiding a fresh name in [f n] does not depend on the choice of [n]. *)
 Let hide_fresh (f : name -> T) D n1 n2 :
@@ -830,7 +819,7 @@ Local Open Scope fset_scope.
 
 Variable T : trivialRestrOrdType.
 
-Definition expose (xx : {restr T}) : T := elimr (fun[eq] x : T => x) xx.
+Definition expose (xx : restr T) : T := elimr (fun[eq] x : T => x) xx.
 
 Lemma exposeE A x : expose (Restr A x) = x.
 Proof. by rewrite /expose elimrEeq hideT. Qed.
@@ -849,7 +838,7 @@ Local Open Scope fset_scope.
 
 Variable T : decNominalOrdType.
 
-Definition oexpose (xx : {restr T}) : option T :=
+Definition oexpose (xx : restr T) : option T :=
   elimr (fun[eq] x : T => Some x : exposed T) xx.
 
 Lemma oexposeE A x :
@@ -867,7 +856,7 @@ End OExpose.
 (** * Elimination into trivial restriction types *)
 
 (** When the target of [elimr] is trivial (e.g. [Prop]), restrictions have no
-    effect on the result.  In particular, [elimr P] for [P : {fsfun T -> Prop}]
+    effect on the result.  In particular, [elimr P] for [P : T -[fs]-> Prop]
     lifts a predicate to restricted values. *)
 
 Section ElimrTrivial.
@@ -875,7 +864,7 @@ Section ElimrTrivial.
 Local Open Scope fset_scope.
 
 Variables (T : decNominalOrdType) (S : trivialRestrType).
-Implicit Types (A : {fset name}) (x : T) (xx : {restr T}) (f : {fsfun T -> S}).
+Implicit Types (A : {fset name}) (x : T) (xx : restr T) (f : T -[fs]-> S).
 
 Lemma elimrT f Af A x : supp f Af -> Af `#` A -> elimr f (Restr A x) = f x.
 Proof. by move=> fs_f dis; rewrite (elimrE _ fs_f) // hideT. Qed.
@@ -884,7 +873,7 @@ Lemma elimr_hideT f Af A xx :
   supp f Af -> A `#` Af -> elimr f (hide A xx) = elimr f xx.
 Proof. by move=> fs_f dis; rewrite -(hide_elimr _ fs_f) // hideT. Qed.
 
-Lemma elimr_newT f (g : {fsfun name -> {restr T}}) Af Ag n :
+Lemma elimr_newT f (g : name -[fs]-> restr T) Af Ag n :
   supp f Af -> supp g Ag -> n \notin Af -> n \notin Ag ->
   elimr f (new g) = elimr f (g n).
 Proof.
@@ -899,7 +888,7 @@ Section ElimrProp.
 Local Open Scope fset_scope.
 
 Variable T : decNominalOrdType.
-Implicit Types (P : {fsfun T -> Prop}) (rx : {restr T}).
+Implicit Types (P : T -[fs]-> Prop) (rx : restr T).
 
 Lemma elimr_impl P1 P2 rx :
   (forall x, P1 x -> P2 x) -> elimr P1 rx -> elimr P2 rx.
@@ -918,17 +907,11 @@ Local Open Scope fset_scope.
 
 Variable T : decNominalOrdType.
 
-Implicit Types (A : {fset name}) (P : {fsfun T -> Prop}) (x : T) (rx : {restr T}).
-Implicit Types (R : {fsfun T * T -> Prop}).
+Implicit Types (A : {fset name}) (P : T -[fs]-> Prop) (x : T) (rx : restr T).
+Implicit Types (R : T * T -[fs]-> Prop).
 
-Definition rfst : {fsfun T * T -> T} := fun[eq] p => p.1.
-Definition rsnd : {fsfun T * T -> T} := fun[eq] p => p.2.
-
-#[local] Instance rfst_eqvar : Equivariant rfst.
-Proof. exact _. Qed.
-
-#[local] Instance rsnd_eqvar : Equivariant rsnd.
-Proof. exact _. Qed.
+Definition rfst : T * T -[eq]-> T := fun[eq] p => p.1.
+Definition rsnd : T * T -[eq]-> T := fun[eq] p => p.2.
 
 Lemma mapr_rfst A p : mapr rfst (Restr A p) = Restr A p.1.
 Proof. exact: maprEeq. Qed.
@@ -936,17 +919,17 @@ Proof. exact: maprEeq. Qed.
 Lemma mapr_rsnd A p : mapr rsnd (Restr A p) = Restr A p.2.
 Proof. exact: maprEeq. Qed.
 
-Lemma hide_mapr_rfst A (rx : {restr T * T}) : hide A (mapr rfst rx) = mapr rfst (hide A rx).
+Lemma hide_mapr_rfst A (rx : restr (T * T)) : hide A (mapr rfst rx) = mapr rfst (hide A rx).
 Proof. apply: (@hide_mapr _ _ rfst fset0); [exact: equivariantP|exact: fdisjoints0]. Qed.
 
-Lemma hide_mapr_rsnd A (rx : {restr T * T}) : hide A (mapr rsnd rx) = mapr rsnd (hide A rx).
+Lemma hide_mapr_rsnd A (rx : restr (T * T)) : hide A (mapr rsnd rx) = mapr rsnd (hide A rx).
 Proof. apply: (@hide_mapr _ _ rsnd fset0); [exact: equivariantP|exact: fdisjoints0]. Qed.
 
 (** Lifting of a relation to pairs of restricted values that share their
     restricted names. *)
 
 Definition pbindr2 R rx1 rx2 : Prop :=
-  exists rx12 : {restr T * T},
+  exists rx12 : restr (T * T),
     [/\ rx1 = mapr rfst rx12, rx2 = mapr rsnd rx12 & elimr R rx12].
 
 Lemma pbindr2E0 R x1 x2 :
@@ -1001,7 +984,7 @@ move=> H; rewrite -[rx1](renameK s) -[rx2](renameK s).
 by apply: (key _ _ _ _ H); rewrite finsupp_inv.
 Qed.
 
-Lemma pbindr2_elimr R1 R2 (f : {fsfun T -> {restr T}}) rx1 rx2 :
+Lemma pbindr2_elimr R1 R2 (f : T -[fs]-> restr T) rx1 rx2 :
   (forall x1 x2, R1 (x1, x2) -> pbindr2 R2 (f x1) (f x2)) ->
   pbindr2 R1 rx1 rx2 ->
   pbindr2 R2 (elimr f rx1) (elimr f rx2).
@@ -1015,7 +998,7 @@ rewrite mapr_rfst mapr_rsnd /= (elimrT _ fs1) // !(elimrE _ fs3) // => x1x2.
 exact: pbindr2_hide fs2 d2 (H _ _ x1x2).
 Qed.
 
-Lemma pbindr2_elimrL P R1 R2 (f : {fsfun T -> {restr T}}) rx1 rx2 :
+Lemma pbindr2_elimrL P R1 R2 (f : T -[fs]-> restr T) rx1 rx2 :
   (forall x1 x2, P x1 -> R1 (x1, x2) -> pbindr2 R2 (f x1) (f x2)) ->
   elimr P rx1 ->
   pbindr2 R1 rx1 rx2 ->
@@ -1031,7 +1014,7 @@ rewrite !(elimrE _ fs4) // => Px1 x1x2.
 exact: pbindr2_hide fs2 d2 (H _ _ Px1 x1x2).
 Qed.
 
-Lemma pbindr2_new A1 A2 A3 R (f1 f2 : {fsfun name -> {restr T}}) :
+Lemma pbindr2_new A1 A2 A3 R (f1 f2 : name -[fs]-> restr T) :
   supp R A1 ->
   supp f1 A2 ->
   supp f2 A3 ->

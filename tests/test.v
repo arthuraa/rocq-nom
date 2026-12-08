@@ -137,16 +137,16 @@ Lemma pair_supp n m (t : term) :
   supp (fun u : term => (App (Var n) u, eta m t)) (names n `|` names m `|` names t).
 Proof. solve_supp. Qed.
 
-Lemma has_supp n (f : {fsfun term -> term}) :
+Lemma has_supp n (f : term -[fs]-> term) :
   HasFinSupp (fun t => Lam n (f t)).
 Proof. solve_supp. Qed.
 
 (** Finitely supported and equivariant functions with inferred proofs. *)
 
-Definition app_var (n : name) : {fsfun term -> term} :=
+Definition app_var (n : name) : term -[fs]-> term :=
   fun[fs] t => App (Var n) t.
 
-Definition lam_fun : {fsfun name -> {fsfun term -> term}} :=
+Definition lam_fun : name -[eq]-> term -[fs]-> term :=
   fun[eq] n => fun[fs] t => Lam n t.
 
 Lemma app_varE n t : app_var n t = App (Var n) t.
@@ -155,8 +155,11 @@ Proof. by []. Qed.
 Lemma app_var_supp n : supp (app_var n) (names n).
 Proof. solve_supp. Qed.
 
-Lemma lam_fun_eqvar : Equivariant lam_fun.
+Lemma lam_fun_eqvar : Equivariant (lam_fun : name -[fs]-> _).
 Proof. exact _. Qed.
+
+Lemma lam_funE n t : lam_fun n t = Lam n t.
+Proof. by []. Qed.
 
 (** * Name restriction *)
 
@@ -177,7 +180,7 @@ Proof. by rewrite oexposeE names_Lit fdisjoints0. Qed.
 Lemma expose_nat A (k : nat) : expose (Restr A k) = k.
 Proof. exact: exposeE. Qed.
 
-Lemma new_const_term (xx : {restr term}) : new (fun[fs] _ : name => xx) = xx.
+Lemma new_const_term (xx : restr term) : new (fun[fs] _ : name => xx) = xx.
 Proof. by rewrite -[RHS](new_const xx); congr new; apply: fsfun_val_inj. Qed.
 
 Lemma new_Lam (m : name) :

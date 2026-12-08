@@ -282,7 +282,7 @@ Proof. exact: bound_names_morph. Qed.
 Section Elim.
 
 Variable S : decNominalType.
-Variable f : {fsfun T -> S}.
+Variable f : T -[fs]-> S.
 Hypothesis f_binds :
   forall N x, supp f N -> N `#` l x -> names (f x) `#` l x.
 Implicit Types y : S.
