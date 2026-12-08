@@ -276,7 +276,7 @@ Proof. by []. Qed.
 Global Instance prerestr_op_eqvar : Equivariant prerestr_op.
 Proof. solve_equivariant. Qed.
 
-Record restr := Restr_ {bound_of_restr : {bound prerestr_op}}.
+Record restr := Restr_ {bound_of_restr : bound prerestr_op}.
 
 #[hnf] HB.instance Definition _ := [isNew for bound_of_restr].
 #[hnf] HB.instance Definition _ := [Equality of restr by <:].

@@ -94,17 +94,17 @@ Variable T : decNominalOrdType.
 Variable l : T -> {fset name}.
 Hypothesis eq_l : Equivariant l.
 
-CoInductive bound_type := Bound of {eq_quot BoundEq.equivRel eq_l}.
+CoInductive bound := Bound of {eq_quot BoundEq.equivRel eq_l}.
 
 Definition quot_of_bound b := let: Bound b := b in b.
 
 #[hnf] HB.instance Definition _ := [isNew for quot_of_bound].
-#[hnf] HB.instance Definition _ := [Equality of bound_type by <:].
-#[hnf] HB.instance Definition _ := [Choice of bound_type by <:].
-#[hnf] HB.instance Definition _ := [Ord of bound_type by <:].
+#[hnf] HB.instance Definition _ := [Equality of bound by <:].
+#[hnf] HB.instance Definition _ := [Choice of bound by <:].
+#[hnf] HB.instance Definition _ := [Ord of bound by <:].
 
 Implicit Types (D : {fset name}) (x : T).
-Implicit Types (bx : bound_type).
+Implicit Types (bx : bound).
 
 Lemma bind_key : unit. Proof. exact: tt. Qed.
 Definition bind := locked_with bind_key (fun x => Bound (\pi x)).
@@ -227,7 +227,7 @@ Lemma ubindP0 x : ubind_spec fset0 x (unbind fset0 (bind x)).
 Proof. exact: ubindP (fdisjoint0s _). Qed.
 
 HB.instance Definition _ :=
-  hasRenaming.Build bound_type (fun s bx => bind (rename s (unbind fset0 bx))).
+  hasRenaming.Build bound (fun s bx => bind (rename s (unbind fset0 bx))).
 
 Let bound_rename_morph s x : rename s (bind x) = bind (rename s x).
 Proof.
@@ -248,7 +248,7 @@ rewrite -[l _]rename_funEV -[names _]rename_funEV -rename_funEV2.
 by rewrite renameJ // namesfsnE.
 Qed.
 
-Lemma bound_renameA : ren_associative bound_type.
+Lemma bound_renameA : ren_associative bound.
 Proof.
 move=> s1 s2 bx; rewrite -[bx](unbindK fset0).
 rewrite bound_rename_morph //= bound_rename_morph //= ?renameA.
@@ -271,7 +271,7 @@ apply: supp_lb2_minsupp.
 Qed.
 
 HB.instance Definition _ :=
-  isDecNominal.Build bound_type bound_renameA bound_namesP.
+  isDecNominal.Build bound bound_renameA bound_namesP.
 
 Global Instance bind_eqvar : Equivariant bind.
 Proof. apply/eqvarIf => x; exact: bound_rename_morph. Qed.
@@ -332,8 +332,7 @@ End Elim.
 
 End Bound.
 
-Notation "{ 'bound' l }" := (@bound_type _ l _)
-  (at level 0, format "{ 'bound'  l }") : type_scope.
+Arguments bound {T} l {eq_l}.
 
 Arguments ubindP {_ _ _ _ _} _.
 Arguments bind {_ _ _} _.
@@ -344,13 +343,13 @@ Variable T : trivialNominalOrdType.
 Variable l : T -> {fset name}.
 Hypothesis eq_l : Equivariant l.
 
-Let bound_renameT s (bx : {bound l}) : rename s bx = bx.
+Let bound_renameT s (bx : bound l) : rename s bx = bx.
 Proof.
 rewrite -(unbindK fset0 bx) -rename_funE [rename s bind]rename0.
 by rewrite renameT.
 Qed.
 
 HB.instance Definition _ :=
-  DecNominal_isTrivial.Build {bound l} bound_renameT.
+  DecNominal_isTrivial.Build (bound l) bound_renameT.
 
 End TrivialNominalType.
