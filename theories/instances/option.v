@@ -102,6 +102,15 @@ Qed.
 HB.instance Definition _ :=
   Nominal_isDecNominal.Build (option T) option_renameP.
 
+Lemma namesoE x : names x = if x is Some y then names y else fset0.
+Proof. by []. Qed.
+
+Lemma names_Some (y : T) : names (Some y) = names y.
+Proof. by []. Qed.
+
+Lemma names_None : names (None : option T) = fset0.
+Proof. by []. Qed.
+
 End OptionDecNominalType.
 
 HB.instance Definition _ (T : decNominalOrdType) :=

@@ -39,10 +39,13 @@ The structural rules commit once they apply: if one of the subgoals they
 generate cannot be solved, the engine fails (or, in non-strict mode, leaves
 the subgoal to the user) instead of trying other rules.
 
-1. Leaves: [rename s t = rename s t]; a hypothesis [rename s t = t']; a
+1. Leaves: [rename s t = rename s t]; a hypothesis [rename s t = t'];
+   [rename s (rename s^-1 t) = t] and [rename s^-1 (rename s t) = t]; a
    hypothesis [supp t N] together with [finsupp s `#` N'], where [N] is
    contained in [N']; [finsupp s `#` N'] where [names t] is contained in [N'];
-   [t] of a trivial type.
+   [t] of a trivial type (this includes functions between trivial types, such
+   as [leq]).  Sets of names are compared syntactically when checking
+   containment.
 2. [rename s (fun x => e) = g]: introduce [x] and prove
    [rename s e = g (rename s x)].
 3. [rename s (match x with ... end) = ...]: if [x] is a variable, case on
@@ -53,8 +56,11 @@ the subgoal to the user) instead of trying other rules.
    constructors.  Partially applied constructors are eta-expanded, unless they
    have an [Equivariant] instance.  This allows proving that constructors are
    equivariant.
-5. [rename s (f x) = f' x'], when [x] has a renaming type: prove
-   [rename s f = f'] and [rename s x = x'].
+5. [rename s (f x) = f' x'], when [x] has a renaming type: if both sides
+   are syntactically equal and [Equivariant (f x)] can be found by typeclass
+   inference, use it (this handles partial applications such as [g true],
+   where [g] itself is not equivariant); otherwise prove [rename s f = f']
+   and [rename s x = x'].
 6. [rename s t = t] when [Equivariant t] can be found by typeclass
    inference.  This handles constants (and constants applied to types, such as
    [@map T S]).
@@ -93,7 +99,21 @@ defined in [nominal.instances.fsfun]:
   several binders); the proof of finite support is inferred.
 - [fun[eq] x => e] has type [T -[eq]-> S], the type of equivariant
   functions, which coerces to [T -[fs]-> S].  The equivariance of the
-  coercion is inferred by typeclass search (cf. [eqfun_eqvar]). *)
+  coercion is inferred by typeclass search (cf. [eqfun_eqvar]).
+
+Each occurrence of [fun[fs] x => e] carries its own proof of finite support,
+so two copies of the same function, for example one in a lemma statement and
+one written in a proof, need not be convertible.  Thus, instead of proving
+[supp g N] for a local copy [g] of a function and rewriting with
+[maprE fsg], let the lemma pick the function from the goal and prove its
+support as a side condition:
+
+  rewrite (maprE (Af := N)); first by solve_supp.
+
+which leaves the disjointness condition and the rewritten goal.
+Alternatively, name the function from the goal with
+[set g := (X in mapr X)] before proving [supp g N].  [mkfsfun_irrel] can be
+used to replace one support proof by another. *)
 
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
@@ -278,26 +298,31 @@ Ltac rename_eq_simpl_sides :=
 
 (* Leaves that do not require further decomposition. *)
 (* Prove [A `<=` B], where [A] and [B] are unions of (syntactically equal)
-   sets. *)
+   sets.  The leaves are compared syntactically: trying to unify sets that are
+   not syntactically equal, such as [names (domm m)] and [names m], can take
+   seconds, because Rocq tries to compute both sides. *)
 Ltac solve_fsubset :=
   lazymatch goal with
   | |- is_true (_ `|` _ `<=` _) =>
       rewrite fsubUset; apply/andP; split; solve_fsubset
-  | |- _ =>
-      solve [ exact: fsubset_refl
-            | exact: fsub0set
-            | apply: fsubsetU; apply/orP;
-              first [left; solve_fsubset | right; solve_fsubset] ]
+  | |- is_true (?A `<=` ?B) =>
+      first [ constr_eq A B; exact (fsubset_refl A)
+            | lazymatch A with fset0 => exact (fsub0set B) end
+            | lazymatch B with
+              | _ `|` _ =>
+                  apply: fsubsetU; apply/orP;
+                  first [left; solve_fsubset | right; solve_fsubset]
+              end ]
   end.
 
 (* Prove [finsupp s `#` N] from a hypothesis [finsupp s `#` M] with
    [N `<=` M]. *)
 Ltac solve_supp_disjoint :=
-  first [ assumption
-        | match goal with
-          | H : is_true (finsupp ?s `#` _) |- is_true (finsupp ?s `#` _) =>
-              apply: fdisjointSr H; solve_fsubset
-          end ].
+  match goal with
+  | H : is_true (finsupp ?s `#` ?M) |- is_true (finsupp ?s `#` ?N) =>
+      first [ constr_eq M N; exact H
+            | apply: fdisjointSr H; solve_fsubset ]
+  end.
 
 Ltac rename_eq_leaf :=
   lazymatch goal with
@@ -305,6 +330,15 @@ Ltac rename_eq_leaf :=
       first [
           lazymatch t' with @rename _ s ?u => unify t u; reflexivity end
         | match goal with H : @rename _ s _ = _ |- _ => exact H end
+        | lazymatch t with
+          | @rename _ (s^-1)%fperm ?u => unify u t'; exact (renameKV s u)
+          end
+        | lazymatch s with
+          | (?s'^-1)%fperm =>
+              lazymatch t with
+              | @rename _ s' ?u => unify u t'; exact (renameK s' u)
+              end
+          end
         | lazymatch t' with
           | t =>
               first [
@@ -363,15 +397,20 @@ with rename_eq_step strict debug T s t t' :=
       lazymatch t' with
       | match ?y with _ => _ end =>
           lazymatch y with
-          | rename s x => idtac
+          | rename s x =>
+              destruct x;
+              rename_eq_simpl strict debug
           | _ =>
+              (* The remaining tactics must only run on the second goal: in
+                 non-strict mode, the first one may leave subgoals that do not
+                 have Ex in their context. *)
               let Ex := fresh "Ex" in
               assert (Ex : rename s x = y);
-              [rename_eq strict debug|];
-              rewrite <- Ex; clear Ex
-          end;
-          destruct x;
-          rename_eq_simpl strict debug
+              [ rename_eq strict debug
+              | rewrite <- Ex; clear Ex;
+                destruct x;
+                rename_eq_simpl strict debug ]
+          end
       | _ => rename_eq_stuck strict
       end
   | _ =>
@@ -426,6 +465,20 @@ with rename_eq_ctor_eta strict debug s :=
   end
 
 with rename_eq_app_or_atom strict debug T s t t' :=
+  (* If both sides are the same application, look for an Equivariant
+     instance for the whole term before splitting it.  This handles partial
+     applications that are equivariant even though the function is not, such
+     as [f true] for some [f : bool -> T -> S]. *)
+  tryif (lazymatch t with
+         | _ _ =>
+             constr_eq t t';
+             notypeclasses refine (@rename0 _ s t _);
+             solve [typeclasses eauto]
+         end)
+  then trace debug ltac:(idtac "rename_eq: equivariant (application)")
+  else rename_eq_app_split strict debug T s t t'
+
+with rename_eq_app_split strict debug T s t t' :=
       tryif
         (lazymatch t with ?f ?x =>
          lazymatch t' with ?f' ?x' =>

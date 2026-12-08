@@ -58,6 +58,34 @@ HB.instance Definition _ :=
 
 End RenameFunction.
 
+(** Functions between trivial types, such as [leq : nat -> nat -> bool], form
+    a trivial type: renaming fixes them, since it fixes their arguments and
+    results. *)
+
+Section TrivialFunction.
+
+Variables T S : trivialNominalType.
+
+Implicit Types (s : {fperm name}) (f : T -> S).
+
+Lemma rename_funT s f : rename s f = f.
+Proof. by apply: funER => x; rewrite !renameT. Qed.
+
+Lemma fun_nominalP f : exists N, supp f N.
+Proof. by exists fset0 => s _; rewrite rename_funT. Qed.
+
+HB.instance Definition _ := Renaming_isNominal.Build (T -> S) fun_nominalP.
+
+Lemma fun_namesP f : minsupp f fset0.
+Proof. by apply: minsupp0 => s _; rewrite rename_funT. Qed.
+
+HB.instance Definition _ :=
+  Nominal_isDecNominal.Build (T -> S) fun_namesP.
+
+HB.instance Definition _ := DecNominal_isTrivial.Build (T -> S) rename_funT.
+
+End TrivialFunction.
+
 Lemma eqvarIf (T S : renamingType) (f : T -> S) :
   (forall s x, rename s (f x) = f (rename s x)) ->
   Equivariant f.
