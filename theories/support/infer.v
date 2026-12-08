@@ -40,8 +40,9 @@ generate cannot be solved, the engine fails (or, in non-strict mode, leaves
 the subgoal to the user) instead of trying other rules.
 
 1. Leaves: [rename s t = rename s t]; a hypothesis [rename s t = t']; a
-   hypothesis [supp t N] together with [finsupp s `#` N]; [t] of a trivial
-   type.
+   hypothesis [supp t N] together with [finsupp s `#` N'], where [N] is
+   contained in [N']; [finsupp s `#` N'] where [names t] is contained in [N'];
+   [t] of a trivial type.
 2. [rename s (fun x => e) = g]: introduce [x] and prove
    [rename s e = g (rename s x)].
 3. [rename s (match x with ... end) = ...]: if [x] is a variable, case on
@@ -215,7 +216,13 @@ Ltac collect_supps_aux Ps k :=
       | x : _ |- _ =>
           let P := fs_like_of x in
           lazymatch P with
-          | Some ?P => collect_supps_aux constr:(P :: Ps) k
+          | Some ?P =>
+              (* Only take into account variables that are actually used, so
+                 that the proof does not depend on unrelated variables. *)
+              lazymatch goal with
+              | |- context[x] => collect_supps_aux constr:(P :: Ps) k
+              | _ => clear x; collect_supps_aux Ps k
+              end
           | None => collect_supps_aux Ps k
           end
       end
@@ -223,8 +230,8 @@ Ltac collect_supps_aux Ps k :=
   end.
 
 (** [collect_supps k] finds a set of names [N] that supports every variable in
-    the context, adds hypotheses [supp x N] for each such variable, and then
-    calls [k N]. *)
+    the context that is used in the goal, adds hypotheses [supp x N] for each
+    such variable, and then calls [k N]. *)
 
 Ltac collect_supps k :=
   generalize (I : CommonSupport.BLOCK);
@@ -270,6 +277,28 @@ Ltac rename_eq_simpl_sides :=
   end.
 
 (* Leaves that do not require further decomposition. *)
+(* Prove [A `<=` B], where [A] and [B] are unions of (syntactically equal)
+   sets. *)
+Ltac solve_fsubset :=
+  lazymatch goal with
+  | |- is_true (_ `|` _ `<=` _) =>
+      rewrite fsubUset; apply/andP; split; solve_fsubset
+  | |- _ =>
+      solve [ exact: fsubset_refl
+            | exact: fsub0set
+            | apply: fsubsetU; apply/orP;
+              first [left; solve_fsubset | right; solve_fsubset] ]
+  end.
+
+(* Prove [finsupp s `#` N] from a hypothesis [finsupp s `#` M] with
+   [N `<=` M]. *)
+Ltac solve_supp_disjoint :=
+  first [ assumption
+        | match goal with
+          | H : is_true (finsupp ?s `#` _) |- is_true (finsupp ?s `#` _) =>
+              apply: fdisjointSr H; solve_fsubset
+          end ].
+
 Ltac rename_eq_leaf :=
   lazymatch goal with
   | |- @rename ?T ?s ?t = ?t' =>
@@ -280,8 +309,9 @@ Ltac rename_eq_leaf :=
           | t =>
               first [
                   match goal with
-                  | Nt : supp t ?N |- _ => apply Nt; assumption
+                  | Nt : supp t ?N |- _ => apply Nt; solve_supp_disjoint
                   end
+                | apply (@supp_names _ t); solve_supp_disjoint
                 | exact (renameT s t) ]
           end ]
   end.
