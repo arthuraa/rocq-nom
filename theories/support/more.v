@@ -24,6 +24,13 @@ Proof.
 apply/eqvarIf2 => /= s x y; rewrite inj_eq //; exact: @rename_inj.
 Qed.
 
+#[global]
+Instance eq_eqvar (T : renamingType) : Equivariant (@eq T).
+Proof.
+apply/eqvarIf2 => /= s x y; rewrite renameT; apply: PropE; split => [->|] //.
+exact: rename_inj.
+Qed.
+
 Global Instance iter_eqvar (T : renamingType) : Equivariant (@iter T).
 Proof.
 apply/eqvarIf3=> /= s k f x; elim: k=> [|k IH] //=; solve_rename_eq.

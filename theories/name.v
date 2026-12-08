@@ -21,20 +21,18 @@ Definition nat_of_name (n : name) := let: Name n := n in n.
 #[hnf] HB.instance Definition _ := [Countable of name by <:].
 #[hnf] HB.instance Definition _ := [Ord of name by <:].
 
+HB.lock Definition fresh (ns : {fset name}) : name :=
+  Name (foldr maxn 0 [seq nat_of_name n | n <- ns]).+1.
+
 Section Fresh.
 
 Local Open Scope fset_scope.
-
-Lemma fresh_key : unit. Proof. exact: tt. Qed.
-Definition fresh_def (ns : {fset name}) : name :=
-  Name (foldr maxn 0 [seq nat_of_name n | n <- ns]).+1.
-Definition fresh := locked_with fresh_key fresh_def.
 
 Lemma freshP ns : fresh ns \notin ns.
 Proof.
 suff ub: forall n, n \in ns -> nat_of_name n < nat_of_name (fresh ns).
   by apply/negP=> /ub; rewrite ltnn.
-move=> [n] /=; rewrite /fresh unlock=> /=; rewrite ltnS inE /=.
+move=> [n] /=; rewrite fresh.unlock /=; rewrite ltnS inE /=.
 elim: {ns} (val ns)=> [|[n'] ns IH] //=.
 rewrite inE=> /orP [/eqP[<-]{n'} |/IH h]; first exact: leq_maxl.
 by rewrite (leq_trans h) // leq_maxr.

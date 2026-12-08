@@ -24,7 +24,7 @@ Unset Printing Implicit Defensive.
     This file defines restriction types ([restrType]), the free restriction
     type [restr T], elimination principles for it ([elimr], [mapr]), the
     freshness quantifier [new], and related operations ([expose], [oexpose],
-    [pbindr2]). *)
+    [pliftr2]). *)
 
 HB.mixin Record DecNominal_isRestriction T of DecNominal T := {
   hide : {fset name} -> T -> T;
@@ -290,17 +290,41 @@ Record restr := Restr_ {bound_of_restr : bound prerestr_op}.
 #[hnf] HB.instance Definition _ := [Choice of restr by <:].
 #[hnf] HB.instance Definition _ := [Ord of restr by <:].
 
-Implicit Types (s : {fperm name}) (xx : restr).
+End FreeRestr.
 
-Fact restr_key : unit. Proof. exact: tt. Qed.
-Definition Restr : {fset name} -> T -> restr :=
-  locked_with restr_key (fun A x =>
-    Restr_ (bind (PreRestr A x))).
-Canonical Restr_unlockable := [unlockable of Restr].
+HB.lock Definition Restr (T : decNominalOrdType) (A : {fset name}) (x : T) :
+  restr T := Restr_ (bind (PreRestr A x)).
+
+HB.lock Definition restr_rename (T : decNominalOrdType) (s : {fperm name})
+  (xx : restr T) : restr T := Restr_ (rename s (bound_of_restr xx)).
+
+HB.lock Definition restr_names (T : decNominalOrdType) (xx : restr T) :
+  {fset name} := names (bound_of_restr xx).
+
+Section FreeRestr.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : decNominalOrdType.
+
+#[local] Existing Instances prerestr_pred_eqvar PreRestr_eqvar.
+Arguments PreRestr : simpl never.
+
+Local Abbreviation prerestr := (prerestr T).
+Local Abbreviation PreRestr := (@PreRestr T).
+Local Abbreviation prerestr_op := (@prerestr_op T).
+Local Abbreviation restr := (restr T).
+Local Abbreviation Restr := (@Restr T).
+Local Abbreviation restr_rename := (@restr_rename T).
+Local Abbreviation restr_names := (@restr_names T).
+
+Implicit Types (A D : {fset name}) (x : T).
+Implicit Types (s : {fperm name}) (xx : restr).
 
 Lemma RestrI A x : Restr A x = Restr (A `&` names x) x.
 Proof.
-rewrite [Restr]unlock /=; congr (Restr_ (bind _)); apply: val_inj=> /=.
+rewrite Restr.unlock /=; congr (Restr_ (bind _)); apply: val_inj=> /=.
 by rewrite -fsetIA fsetIid.
 Qed.
 
@@ -311,7 +335,7 @@ Lemma Restr_eqP A1 x1 A2 x2 :
      (A2 `&` names x2, x2))
   <-> Restr A1 x1 = Restr A2 x2.
 Proof.
-rewrite [Restr]unlock; split.
+rewrite Restr.unlock; split.
 - case=> s dis [e1 e2]; apply/val_inj; rewrite /= -bind_eqP prerestr_opE.
   exists s; last by apply/val_inj; congr pair.
   rewrite -names_val /= fsetDUl /= namesfsnE fsetDv fset0U.
@@ -329,7 +353,7 @@ Lemma Restr_eqPs A1 x1 A2 x2 :
                  (A2 `&` names x2, x2)])
   <-> Restr A1 x1 = Restr A2 x2.
 Proof.
-rewrite [Restr]unlock /= /prerestr_opE /=; split.
+rewrite Restr.unlock /= /prerestr_opE /=; split.
 - case=> s [dis sub [e1 e2]]; apply/val_inj; rewrite /= -bind_eqP.
   exists s; last by apply/val_inj; congr pair.
   rewrite -names_val /= fsetDUl /= namesfsnE fsetDv fset0U.
@@ -341,37 +365,22 @@ rewrite [Restr]unlock /= /prerestr_opE /=; split.
   by rewrite fsetUSS // fsubsetIl.
 Qed.
 
-Fact restr_rename_key : unit. Proof. exact: tt. Qed.
-
-Definition restr_rename : {fperm name} -> restr -> restr :=
-  locked_with restr_rename_key (fun s xx =>
-    Restr_ (rename s (bound_of_restr xx))).
-
-Canonical restr_rename_unlockable := [unlockable of restr_rename].
-
 HB.instance Definition _ := hasRenaming.Build restr restr_rename.
 
 Lemma restr_renameA : ren_associative restr.
 Proof.
-move=> s1 s2 [x]; rewrite /rename /= [restr_rename]unlock /=.
+move=> s1 s2 [x]; rewrite /rename /= restr_rename.unlock /=.
 congr Restr_; exact: renameA.
 Qed.
-
-Fact restr_names_key : unit. Proof. exact: tt. Qed.
-
-Definition restr_names : restr -> {fset name} :=
-  locked_with restr_names_key (fun xx => names (bound_of_restr xx)).
-
-Canonical restr_names_unlockable := [unlockable of restr_names].
 
 Lemma restr_namesP xx : minsupp xx (restr_names xx).
 Proof.
 case: xx => x; have [fs ms] := namesP x.
-rewrite [restr_names]unlock; split.
+rewrite restr_names.unlock; split.
 - move=> s /= /fs e.
-  by rewrite /rename /= [restr_rename]unlock /= e.
+  by rewrite /rename /= restr_rename.unlock /= e.
 - move=> N /= fs'; apply: ms => s /fs'.
-  by rewrite {1}/rename /= [restr_rename]unlock; case.
+  by rewrite {1}/rename /= restr_rename.unlock; case.
 Qed.
 
 HB.instance Definition _ :=
@@ -390,7 +399,7 @@ Lemma urestrP D A x :
   urestr_spec D A x (val (unbind D (val (Restr A x)))).
 Proof.
 move=> dis /fsetIidPl e; move: (unbindP D (val (Restr A x))).
-rewrite [Restr]unlock /=.
+rewrite Restr.unlock /=.
 case: ubindP; first by rewrite /= /prerestr_op /= e.
 move=> //= s; rewrite -names_val /prerestr_op /= e.
 rewrite {1}/names /= fsetDUl /= namesfsnE fsetDv fset0U.
@@ -411,7 +420,7 @@ Proof.
 case: xx => xx; rewrite -[xx](unbindK D).
 case: (unbind _ _) (unbindP D xx) => {xx} - [A x] /= sub dis.
 match goal with |- restr_spec _ ?r => have -> : r = Restr A x end.
-  rewrite [Restr]unlock; apply: val_inj => /=; congr bind.
+  rewrite Restr.unlock; apply: val_inj => /=; congr bind.
   apply: val_inj => /=; congr pair.
   by apply/esym/fsetIidPl.
 exact: RestrSpec.
@@ -421,15 +430,15 @@ Lemma namesrE A x : names (Restr A x) = names x `\` A.
 Proof.
 rewrite -[RHS]fset0U -(fsetDv (names x)) -fsetDIr fsetIC RestrI.
 move: (A `&` names x) (fsubsetIr A (names x))=> {} A subA.
-rewrite [Restr]unlock {1}/names /= [restr_names]unlock /=.
+rewrite Restr.unlock {1}/names /= restr_names.unlock /=.
 rewrite namesbE /= /prerestr_op /= -names_val fsetDUl /=.
 by rewrite namesfsnE fsetDv fset0U fsetIC fsetDIr fsetDv fset0U.
 Qed.
 
 #[global] Instance Restr_eqvar : Equivariant Restr.
 Proof.
-rewrite [Restr]unlock; apply: eqvarIf2 => /= s A x.
-rewrite {1}/rename /= [restr_rename]unlock /=.
+rewrite Restr.unlock; apply: eqvarIf2 => /= s A x.
+rewrite {1}/rename /= restr_rename.unlock /=.
 congr Restr_. solve_rename_eq.
 Qed.
 
@@ -461,7 +470,7 @@ Proof.
 move=> fs_f dis; have fs_g: supp g Af.
   move=> s s_Af; apply/fsfun_val_inj.
   apply: funER; case => [[Ay y] /= yP]; solve_rename_eq.
-rewrite /elimr [Restr]unlock /= (elimbE _ _ fs_g).
+rewrite /elimr Restr.unlock /= (elimbE _ _ fs_g).
   by rewrite /prerestr_op /= (fdisjointSr _ dis) // fsubsetIl.
 rewrite /g /= [LHS]hideI [RHS]hideI; congr hide.
 apply/eqP; rewrite eqEfsubset -[Ax `&` _ `&` _]fsetIA fsetIS ?fsubsetIr //=.
@@ -909,82 +918,95 @@ Qed.
 
 End ElimrProp.
 
-Section PBindR2.
+Section PLiftR2.
 
 Local Open Scope fset_scope.
 
-Variable T : decNominalOrdType.
+Variables T1 T2 : decNominalOrdType.
 
-Implicit Types (A : {fset name}) (P : T -[fs]-> Prop) (x : T) (rx : restr T).
-Implicit Types (R : T * T -[fs]-> Prop).
-
-Definition rfst : T * T -[eq]-> T := fun[eq] p => p.1.
-Definition rsnd : T * T -[eq]-> T := fun[eq] p => p.2.
-
-Lemma mapr_rfst A p : mapr rfst (Restr A p) = Restr A p.1.
-Proof. exact: maprEeq. Qed.
-
-Lemma mapr_rsnd A p : mapr rsnd (Restr A p) = Restr A p.2.
-Proof. exact: maprEeq. Qed.
-
-Lemma hide_mapr_rfst A (rx : restr (T * T)) : hide A (mapr rfst rx) = mapr rfst (hide A rx).
-Proof. apply: (@hide_mapr _ _ rfst fset0); [exact: equivariantP|exact: fdisjoints0]. Qed.
-
-Lemma hide_mapr_rsnd A (rx : restr (T * T)) : hide A (mapr rsnd rx) = mapr rsnd (hide A rx).
-Proof. apply: (@hide_mapr _ _ rsnd fset0); [exact: equivariantP|exact: fdisjoints0]. Qed.
+Implicit Types (A D N : {fset name}).
+Implicit Types (R : T1 -[fs]-> T2 -[fs]-> Prop).
 
 (** Lifting of a relation to pairs of restricted values that share their
-    restricted names. *)
+    restricted names, which must be fresh for (some support of) [R].  This
+    is the relation lifting (Barr extension) of [R] along the functor
+    [restr].  The existential is essential: which restricted names of [rx1]
+    and [rx2] are paired is not determined by the values themselves. *)
 
-Definition pbindr2 R rx1 rx2 : Prop :=
-  exists rx12 : restr (T * T),
-    [/\ rx1 = mapr rfst rx12, rx2 = mapr rsnd rx12 & elimr R rx12].
+Definition pliftr2 R (rx1 : restr T1) (rx2 : restr T2) : Prop :=
+  exists N A x1 x2,
+    [/\ supp R N, N `#` A, rx1 = Restr A x1, rx2 = Restr A x2 & R x1 x2].
 
-Lemma pbindr2E0 R x1 x2 :
-  pbindr2 R (Restr fset0 x1) (Restr fset0 x2) <-> R (x1, x2).
+Local Definition rfst : T1 * T2 -[eq]-> T1 := fun[eq] p => p.1.
+Local Definition rsnd : T1 * T2 -[eq]-> T2 := fun[eq] p => p.2.
+Local Definition uncurryR R : T1 * T2 -[fs]-> Prop := fun[fs] p => R p.1 p.2.
+
+(** The restricted names can always be chosen fresh for any given set. *)
+
+Lemma pliftr2P D R rx1 rx2 :
+  pliftr2 R rx1 rx2 ->
+  exists A x1 x2,
+    [/\ D `#` A, rx1 = Restr A x1, rx2 = Restr A x2 & R x1 x2].
 Proof.
-have [N fs_R] := nominalP R.
-split.
-  case=> rx12 [e1 e2]; case/(restrP N): rx12 e1 e2 => A [y1 y2] dis _.
-  rewrite mapr_rfst mapr_rsnd (elimrT _ fs_R) //=.
-  by case/Restr_eq0=> -> _ /Restr_eq0 [-> _].
-move=> x1x2; exists (Restr fset0 (x1, x2)); rewrite mapr_rfst mapr_rsnd.
-by split=> //; rewrite elimrE0.
+case=> N [A [x1 [x2 [fs_R dis -> -> H]]]].
+have fs_R' : supp (uncurryR R) N by rewrite /uncurryR; solve_supp.
+have e1 : Restr A x1 = mapr rfst (Restr A (x1, x2)) by rewrite maprEeq.
+have e2 : Restr A x2 = mapr rsnd (Restr A (x1, x2)) by rewrite maprEeq.
+have {}H : elimr (uncurryR R) (Restr A (x1, x2)).
+  by rewrite (elimrT _ fs_R').
+move: (Restr A (x1, x2)) e1 e2 H => rx12 -> ->.
+case/(restrP (D `|` N)): rx12 => A' [y1 y2].
+rewrite fdisjointUl => /andP [disD disR] _.
+rewrite !maprEeq (elimrT _ fs_R') //= => H.
+by exists A', y1, y2.
 Qed.
 
-Lemma pbindr2_hide N A R rx1 rx2 :
-  supp R N ->
-  N `#` A ->
-  pbindr2 R rx1 rx2 ->
-  pbindr2 R (hide A rx1) (hide A rx2).
+Lemma pliftr2E0 R x1 x2 :
+  pliftr2 R (Restr fset0 x1) (Restr fset0 x2) <-> R x1 x2.
 Proof.
-move=> fs dis [rx12 [-> -> H]].
-exists (hide A rx12); rewrite hide_mapr_rfst hide_mapr_rsnd; split=> //.
-by rewrite (elimr_hideT _ fs) // fdisjoint_sym.
+split=> [|H]; last first.
+  have [N fs_R] := nominalP R.
+  by exists N, fset0, x1, x2; split=> //; exact: fdisjoints0.
+case=> N [A [y1 [y2 [_ _ e1 e2 H]]]].
+by case/Restr_eq0: e1 => -> _; case/Restr_eq0: e2 => -> _.
 Qed.
 
-Lemma pbindr2_intro N A R x1 x2 :
+Lemma pliftr2_hide N A R rx1 rx2 :
   supp R N ->
   N `#` A ->
-  R (x1, x2) ->
-  pbindr2 R (Restr A x1) (Restr A x2).
+  pliftr2 R rx1 rx2 ->
+  pliftr2 R (hide A rx1) (hide A rx2).
+Proof.
+move=> fs dis /(pliftr2P N) [B [x1 [x2 [disB -> -> H]]]].
+exists N, (A `|` B), x1, x2; rewrite !hiderE; split=> //.
+by rewrite fdisjointUr dis disB.
+Qed.
+
+Lemma pliftr2_intro N A R x1 x2 :
+  supp R N ->
+  N `#` A ->
+  R x1 x2 ->
+  pliftr2 R (Restr A x1) (Restr A x2).
 Proof.
 move=> fs dis x1x2; rewrite -[A]fsetU0 -!hiderE.
-by apply: pbindr2_hide fs dis _; apply/pbindr2E0.
+by apply: pliftr2_hide fs dis _; apply/pliftr2E0.
 Qed.
 
-Lemma pbindr2_supp N R : supp R N -> supp (pbindr2 R) N.
+Lemma pliftr2_supp N R : supp R N -> supp (pliftr2 R) N.
 Proof.
 move=> fs.
 have key (s : {fperm name}) rx1 rx2 :
     finsupp s `#` N ->
-    pbindr2 R rx1 rx2 ->
-    pbindr2 R (rename s rx1) (rename s rx2).
-  move=> s_N [rx12 [-> -> H]]; exists (rename s rx12); split.
-  - solve_rename_eq.
-  - solve_rename_eq.
-  have e : elimr R (rename s rx12) = rename s (elimr R rx12).
-    by rewrite -{1}(fs s s_N); solve_rename_eq.
+    pliftr2 R rx1 rx2 ->
+    pliftr2 R (rename s rx1) (rename s rx2).
+  move=> s_N /(pliftr2P (finsupp s `|` N)) [A [x1 [x2 [dis -> -> H]]]].
+  move: dis; rewrite fdisjointUl => /andP [disS disN].
+  have eA : rename s A = A by apply: renameJ; rewrite namesfsnE.
+  exists N, A, (rename s x1), (rename s x2); split=> //.
+  - by rewrite -{2}eA; solve_rename_eq.
+  - by rewrite -{2}eA; solve_rename_eq.
+  have e : R (rename s x1) (rename s x2) = rename s (R x1 x2).
+    by rewrite -!rename_fsfunE (fs s s_N).
   by rewrite e renameT.
 move=> s s_N; apply: funER => rx1; apply: funER => rx2.
 rewrite renameT; apply: PropE; split; first exact: key.
@@ -992,37 +1014,61 @@ move=> H; rewrite -[rx1](renameK s) -[rx2](renameK s).
 by apply: (key _ _ _ _ H); rewrite finsupp_inv.
 Qed.
 
-Lemma pbindr2_elimr R1 R2 (f : T -[fs]-> restr T) rx1 rx2 :
-  (forall x1 x2, R1 (x1, x2) -> pbindr2 R2 (f x1) (f x2)) ->
-  pbindr2 R1 rx1 rx2 ->
-  pbindr2 R2 (elimr f rx1) (elimr f rx2).
+End PLiftR2.
+
+Section PLiftR2Elim.
+
+Local Open Scope fset_scope.
+
+Variables T1 T2 S1 S2 : decNominalOrdType.
+
+
+Lemma pliftr2_elimr (R1 : T1 -[fs]-> T2 -[fs]-> Prop)
+    (R2 : S1 -[fs]-> S2 -[fs]-> Prop)
+    (f1 : T1 -[fs]-> restr S1) (f2 : T2 -[fs]-> restr S2) rx1 rx2 :
+  (forall x1 x2, R1 x1 x2 -> pliftr2 R2 (f1 x1) (f2 x2)) ->
+  pliftr2 R1 rx1 rx2 ->
+  pliftr2 R2 (elimr f1 rx1) (elimr f2 rx2).
 Proof.
-have [A1 fs1] := nominalP R1; have [A2 fs2] := nominalP R2.
-have [A3 fs3] := nominalP f.
-move=> H [rx12 [-> -> Hp]].
-case/(restrP (A1 `|` (A2 `|` A3))): rx12 Hp => A4 [x1 x2].
-rewrite !fdisjointUl => /and3P [d1 d2 d3] _.
-rewrite mapr_rfst mapr_rsnd /= (elimrT _ fs1) // !(elimrE _ fs3) // => x1x2.
-exact: pbindr2_hide fs2 d2 (H _ _ x1x2).
+have [N2 fs2] := nominalP R2.
+have [N3 fs3] := nominalP f1; have [N4 fs4] := nominalP f2.
+move=> H /(pliftr2P (N2 `|` (N3 `|` N4))).
+case=> A [x1 [x2 [+ -> -> x1x2]]].
+rewrite !fdisjointUl => /and3P [d2 d3 d4].
+rewrite (elimrE _ fs3) // (elimrE _ fs4) //.
+exact: pliftr2_hide fs2 d2 (H _ _ x1x2).
 Qed.
 
-Lemma pbindr2_elimrL P R1 R2 (f : T -[fs]-> restr T) rx1 rx2 :
-  (forall x1 x2, P x1 -> R1 (x1, x2) -> pbindr2 R2 (f x1) (f x2)) ->
+Lemma pliftr2_elimrL (P : T1 -[fs]-> Prop)
+    (R1 : T1 -[fs]-> T2 -[fs]-> Prop) (R2 : S1 -[fs]-> S2 -[fs]-> Prop)
+    (f1 : T1 -[fs]-> restr S1) (f2 : T2 -[fs]-> restr S2) rx1 rx2 :
+  (forall x1 x2, P x1 -> R1 x1 x2 -> pliftr2 R2 (f1 x1) (f2 x2)) ->
   elimr P rx1 ->
-  pbindr2 R1 rx1 rx2 ->
-  pbindr2 R2 (elimr f rx1) (elimr f rx2).
+  pliftr2 R1 rx1 rx2 ->
+  pliftr2 R2 (elimr f1 rx1) (elimr f2 rx2).
 Proof.
-have [A1 fs1] := nominalP R1; have [A2 fs2] := nominalP R2.
-have [A3 fs3] := nominalP P; have [A4 fs4] := nominalP f.
-move=> H H1 [rx12 [e1 e2 Hp]]; subst rx1 rx2.
-case/(restrP (A1 `|` (A2 `|` (A3 `|` A4)))): rx12 H1 Hp => A5 [x1 x2].
-rewrite !fdisjointUl => /and4P [d1 d2 d3 d4] _.
-rewrite mapr_rfst mapr_rsnd /= (elimrT _ fs1) // (elimrT _ fs3) //.
-rewrite !(elimrE _ fs4) // => Px1 x1x2.
-exact: pbindr2_hide fs2 d2 (H _ _ Px1 x1x2).
+have [N1 fs1] := nominalP P; have [N2 fs2] := nominalP R2.
+have [N3 fs3] := nominalP f1; have [N4 fs4] := nominalP f2.
+move=> H HP /(pliftr2P (N1 `|` (N2 `|` (N3 `|` N4)))).
+case=> A [x1 [x2 [+ e1 -> x1x2]]]; rewrite {}e1 in HP *.
+rewrite !fdisjointUl => /and4P [d1 d2 d3 d4].
+move: HP; rewrite (elimrT _ fs1) // => Px1.
+rewrite (elimrE _ fs3) // (elimrE _ fs4) //.
+exact: pliftr2_hide fs2 d2 (H _ _ Px1 x1x2).
 Qed.
 
-Lemma pbindr2_new A1 A2 A3 R (f1 f2 : name -[fs]-> restr T) :
+End PLiftR2Elim.
+
+Section PLiftR2New.
+
+Local Open Scope fset_scope.
+
+Variables T1 T2 : decNominalOrdType.
+
+Implicit Types (R : T1 -[fs]-> T2 -[fs]-> Prop).
+
+Lemma pliftr2_new A1 A2 A3 R
+    (f1 : name -[fs]-> restr T1) (f2 : name -[fs]-> restr T2) :
   supp R A1 ->
   supp f1 A2 ->
   supp f2 A3 ->
@@ -1030,23 +1076,23 @@ Lemma pbindr2_new A1 A2 A3 R (f1 f2 : name -[fs]-> restr T) :
      n \notin A1 ->
      n \notin A2 ->
      n \notin A3 ->
-     pbindr2 R (f1 n) (f2 n)) ->
-  pbindr2 R (new f1) (new f2).
+     pliftr2 R (f1 n) (f2 n)) ->
+  pliftr2 R (new f1) (new f2).
 Proof.
 move=> fs1 fs2 fs3 H.
 move: (fresh _) (freshP (A1 `|` (A2 `|` A3))) => n.
 rewrite !in_fsetU !negb_or => /and3P [nin1 nin2 nin3].
 rewrite (newE fs2 nin2) (newE fs3 nin3).
-by apply: pbindr2_hide fs1 _ (H n nin1 nin2 nin3); rewrite fdisjoints1.
+by apply: pliftr2_hide fs1 _ (H n nin1 nin2 nin3); rewrite fdisjoints1.
 Qed.
 
-Lemma elimr_pbindr2L P rx1 rx2 :
+Lemma elimr_pliftr2L (P : T1 -[fs]-> Prop) (rx1 : restr T1) (rx2 : restr T2) :
   elimr P rx1 ->
-  pbindr2 (fun[fs] p : T * T => P p.1) rx1 rx2.
+  pliftr2 (fun[fs] x1 => fun[fs] _ : T2 => P x1) rx1 rx2.
 Proof.
 have [A fs] := nominalP P.
 match goal with
-| |- _ -> pbindr2 ?h _ _ => have fs' : supp h A by solve_supp
+| |- _ -> pliftr2 ?h _ _ => have fs' : supp h A by solve_supp
 end.
 case/(restrP (A `|` names rx2)): rx1 => /= A1 x1.
 rewrite fdisjointUl => /andP [dis11 dis21] sub1.
@@ -1058,15 +1104,15 @@ have {}dis21 : names x2 `#` A1.
   rewrite -[names x2](fsetID _ A2) fdisjointUl andbC dis21 /=.
   apply: (fdisjointSl (fsubsetIr (names x2) A2)).
   by rewrite fdisjoint_sym; exact: fdisjointSl sub1 dis12.
-exists (Restr (A1 `|` A2) (x1, x2)); rewrite mapr_rfst mapr_rsnd /=; split.
+exists A, (A1 `|` A2), x1, x2; split=> //.
+- by rewrite fdisjointUr dis11.
 - rewrite [RHS]RestrI [LHS]RestrI fsetIUl (fsetIC A2).
   by rewrite (fdisjoint_fsetI0 dis12) fsetU0.
-- rewrite [RHS]RestrI [LHS]RestrI fsetIUl (fsetIC A1).
-  by rewrite (fdisjoint_fsetI0 dis21) fset0U.
-by rewrite (elimrT _ fs') // fdisjointUr dis11.
+rewrite [RHS]RestrI [LHS]RestrI fsetIUl (fsetIC A1).
+by rewrite (fdisjoint_fsetI0 dis21) fset0U.
 Qed.
 
-End PBindR2.
+End PLiftR2New.
 
 Definition restrE0 :=
   (elimrE0, oexposeE0, exposeE0, maprE0).
