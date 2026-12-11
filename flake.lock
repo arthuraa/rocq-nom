@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "coq-lsp": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1770220825,
+        "narHash": "sha256-VJLe7zNcvbUN0QsA/cKuhyr6kHKGWDf9Wp8uFhHQGvw=",
+        "owner": "ejgallego",
+        "repo": "coq-lsp",
+        "rev": "f49d7b391c8dc6599a00d126d7bfedc9efbdc2e7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ejgallego",
+        "ref": "v9.2",
+        "repo": "coq-lsp",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": "nixpkgs-lib"
@@ -51,6 +68,7 @@
     },
     "root": {
       "inputs": {
+        "coq-lsp": "coq-lsp",
         "flake-parts": "flake-parts",
         "nixpkgs": "nixpkgs"
       }

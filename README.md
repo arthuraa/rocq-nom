@@ -29,5 +29,5 @@ name restriction and [binding operators][2].
 ## Building
 
 Run `make` to build and `make check` to run the tests in `tests/`.  With Nix,
-`nix develop` provides the dependencies and `nix flake check` builds and
-tests the library.
+`nix develop` provides the dependencies and the `coq-lsp` language server, and
+`nix flake check` builds and tests the library.
