@@ -4,6 +4,12 @@
   inputs = {
     flake-parts.url = "github:hercules-ci/flake-parts";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # coq-lsp has no release for Rocq 9.2 yet, and nixpkgs only packages
+    # released versions; build it from the upstream 9.2 branch instead.
+    coq-lsp = {
+      url = "github:ejgallego/coq-lsp/v9.2";
+      flake = false;
+    };
   };
 
   outputs = inputs@{ self, flake-parts, nixpkgs, ... }:
@@ -27,6 +33,12 @@
         # system.
 
         packages.default = pkgs.rocqPackages.rocq-nom;
+
+        # Development shell with the library's dependencies and coq-lsp.
+        devShells.default = pkgs.mkShell {
+          inputsFrom = [ pkgs.rocqPackages.rocq-nom ];
+          packages = [ pkgs.rocqPackages.coq-lsp ];
+        };
 
         # Build the library and compile the regression tests in tests/.
         checks.default = pkgs.rocqPackages.rocq-nom.overrideAttrs (old: {
@@ -56,8 +68,12 @@
             runners);
         };
 
-        overlays.default = final: prev: {
-          rocqPackages = prev.rocqPackages_9_2.overrideScope (final: prev: {
+        overlays.default = pkgsFinal: pkgsPrev: {
+          rocqPackages = pkgsPrev.rocqPackages_9_2.overrideScope (final: prev: {
+            # A path as the version builds from that source tree.
+            coq-lsp = final.callPackage
+              "${pkgsPrev.path}/pkgs/development/rocq-modules/coq-lsp"
+              { version = "${inputs.coq-lsp}"; };
             rocq-nom = prev.mkRocqDerivation {
               pname = "rocq-nom";
               # A path as the version builds from this source tree; no release
